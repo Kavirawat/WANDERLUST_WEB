@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const ASSET_VERSION = Date.now();
 const VIEW_PAYLOAD_CONTENT_TYPE = "application/vnd.wanderlust-view+json";
 const BACKEND_URL = (
-  process.env.BACKEND_URL || "http://127.0.0.1:8080"
+  process.env.BACKEND_URL || "https://wanderlust-backend-coim.onrender.com"
 ).replace(/\/+$/, "");
 
 let parsedBackend;
