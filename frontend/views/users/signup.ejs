@@ -1,0 +1,146 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const signupSlides = [
+    {
+      url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=90",
+      alt: "Luxury sunlit resort pool",
+      title: "Start hosting or booking today.",
+      caption: "Create one account to reserve stays, save favorites, and manage your own hotels."
+    },
+    {
+      url: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1600&q=90",
+      alt: "Tropical resort poolside retreat",
+      title: "Direct bookings, zero hassle.",
+      caption: "Track your trips and receive guest reservations right inside your account."
+    },
+    {
+      url: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=1600&q=90",
+      alt: "Oceanfront villa",
+      title: "Curated escapes across every season.",
+      caption: "From beachfront cottages to mountain chalets, discover verified stays."
+    }
+  ];
+%>
+
+<section class="auth-split-shell" aria-label="Sign up on WanderLust">
+  <div class="auth-split-card">
+    <div class="auth-form-pane">
+      <div class="auth-form-inner">
+        <h1 class="auth-heading">Create Account</h1>
+        <p class="auth-subheading">Join WanderLust to book stays or list your home</p>
+
+        <form action="/signup" method="post" class="needs-validation" novalidate>
+          <div class="mb-3">
+            <label for="username" class="auth-label">Username</label>
+            <div class="auth-input-group">
+              <i class="fa-regular fa-user auth-input-icon" aria-hidden="true"></i>
+              <input
+                name="username"
+                type="text"
+                placeholder="Choose a username"
+                class="form-control auth-input"
+                id="username"
+                autocomplete="username"
+                required
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a valid username.</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="email" class="auth-label">Email Address</label>
+            <div class="auth-input-group">
+              <i class="fa-regular fa-envelope auth-input-icon" aria-hidden="true"></i>
+              <input
+                name="email"
+                type="email"
+                placeholder="name@example.com"
+                class="form-control auth-input"
+                id="email"
+                autocomplete="email"
+                required
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a valid email address.</div>
+          </div>
+
+          <div class="mb-4">
+            <label for="signupPassword" class="auth-label">Password</label>
+            <div class="auth-input-group">
+              <i class="fa-solid fa-lock auth-input-icon" aria-hidden="true"></i>
+              <input
+                name="password"
+                type="password"
+                placeholder="Create a password"
+                class="form-control auth-input auth-input--password"
+                id="signupPassword"
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                class="auth-eye-btn"
+                data-toggle-password="signupPassword"
+                aria-label="Show password"
+              >
+                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="invalid-feedback">Please enter a valid password.</div>
+          </div>
+
+          <button type="submit" class="btn auth-submit-btn w-100">Sign Up</button>
+
+          <p class="auth-switch-copy">
+            Already have an account? <a href="/login" class="auth-link fw-semibold">Log in</a>
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <div class="auth-visual-pane" aria-hidden="true">
+      <div
+        id="signupSlideshow"
+        class="carousel slide carousel-fade auth-carousel"
+        data-bs-ride="carousel"
+        data-bs-interval="4000"
+      >
+        <div class="carousel-inner auth-carousel-inner">
+          <% signupSlides.forEach((slide, index) => { %>
+          <div class="carousel-item <%= index === 0 ? 'active' : '' %>">
+            <img
+              src="<%= slide.url %>"
+              alt="<%= slide.alt %>"
+              class="auth-slide-img"
+              <%= index === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %>
+              decoding="async"
+            />
+            <div class="auth-slide-scrim">
+              <div class="auth-slide-card">
+                <p class="auth-slide-title"><%= slide.title %></p>
+                <p class="auth-slide-caption"><%= slide.caption %></p>
+              </div>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function initSignupPasswordToggles() {
+    document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        if (!input) return;
+        const showing = input.type === "text";
+        input.type = showing ? "password" : "text";
+        btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+        const icon = btn.querySelector("i");
+        if (icon) icon.className = showing ? "fa-regular fa-eye" : "fa-regular fa-eye-slash";
+      });
+    });
+  })();
+</script>

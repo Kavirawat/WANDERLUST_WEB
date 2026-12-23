@@ -1,0 +1,629 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const bannerSlides = [
+    {
+      url: "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1920&q=82",
+      alt: "Luxury beachfront resort infinity pool at sunset"
+    },
+    {
+      url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1920&q=82",
+      alt: "Sunlit resort swimming pool surrounded by tropical palms"
+    },
+    {
+      url: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1920&q=82",
+      alt: "Tropical luxury resort pool with loungers and cabanas"
+    },
+    {
+      url: "https://images.unsplash.com/photo-1602343168117-bb8ffe3e2e9f?auto=format&fit=crop&w=1920&q=82",
+      alt: "Mediterranean coastal villa with private turquoise pool"
+    },
+    {
+      url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=82",
+      alt: "Panoramic alpine mountains and valley getaway"
+    },
+    {
+      url: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=1920&q=82",
+      alt: "Oceanfront beach house with clear turquoise water"
+    }
+  ];
+
+  const slidesMarkup = bannerSlides
+    .map(
+      (slide, idx) => `
+      <div class="carousel-item ${idx === 0 ? "active" : ""}">
+        <img
+          src="${slide.url}"
+          alt="${slide.alt}"
+          class="hero-banner-img"
+          ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}
+          decoding="async"
+        />
+      </div>`
+    )
+    .join("");
+
+  const indicatorsMarkup = bannerSlides
+    .map(
+      (_, idx) => `
+      <button
+        type="button"
+        data-bs-target="#heroBannerCarousel"
+        data-bs-slide-to="${idx}"
+        class="${idx === 0 ? "active" : ""}"
+        ${idx === 0 ? 'aria-current="true"' : ""}
+        aria-label="Banner slide ${idx + 1}"
+      ></button>`
+    )
+    .join("");
+  const cityList = typeof cities !== "undefined" && Array.isArray(cities) ? cities : [];
+  const activeFilters = typeof filters !== "undefined" && filters ? filters : { q: "", city: "", budget: "", category: "", tab: "all" };
+  const activeTab = activeFilters.tab || "all";
+
+  function escapeHtmlAttr(val) {
+    return String(val || "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  const cityOptionsMarkup = cityList
+    .map((c) => {
+      const safeName = escapeHtmlAttr(c.name);
+      const selected = activeFilters.city && activeFilters.city.toLowerCase() === c.name.toLowerCase() ? "selected" : "";
+      return `<option value="${safeName}" ${selected}>${safeName}</option>`;
+    })
+    .join("");
+
+  const categoryOptions = [
+    ["Trending", "Trending"],
+    ["Rooms", "Rooms"],
+    ["IconicCities", "Iconic Cities"],
+    ["Mountains", "Mountains"],
+    ["Castles", "Castles"],
+    ["AmazingPools", "Amazing Pools"],
+    ["Camping", "Camping"],
+    ["Farms", "Farms"],
+    ["Arctic", "Arctic"],
+    ["Domes", "Domes"],
+    ["boats", "Boats"],
+  ]
+    .map(([val, label]) => {
+      const selected = activeFilters.category === val ? "selected" : "";
+      return `<option value="${val}" ${selected}>${label}</option>`;
+    })
+    .join("");
+
+  const budgetOptions = [
+    ["0-1500", "Under ₹1,500"],
+    ["1500-3000", "₹1,500 – ₹3,000"],
+    ["3000-6000", "₹3,000 – ₹6,000"],
+    ["6000-", "₹6,000+"],
+  ]
+    .map(([val, label]) => {
+      const selected = activeFilters.budget === val ? "selected" : "";
+      return `<option value="${val}" ${selected}>${label}</option>`;
+    })
+    .join("");
+%>
+<% block('hero').append(`
+<section class="hero-banner" aria-label="Search stays">
+  <div
+    id="heroBannerCarousel"
+    class="carousel slide carousel-fade hero-carousel"
+    data-bs-ride="carousel"
+    data-bs-interval="3500"
+    data-bs-pause="hover"
+  >
+    <div class="carousel-indicators hero-indicators">
+      ${indicatorsMarkup}
+    </div>
+    <div class="carousel-inner hero-carousel-inner">
+      ${slidesMarkup}
+    </div>
+  </div>
+
+  <div class="hero-search-overlay">
+    <div class="hero-search-inner">
+      <h1 class="hero-headline">Find a place to call your own.</h1>
+
+      <form action="/listings" method="GET" class="hero-search-card" id="heroSearchForm">
+        <input type="hidden" name="tab" id="heroTabInput" value="${escapeHtmlAttr(activeTab)}" />
+
+        <div class="hero-search-tabs" role="tablist" aria-label="Stay quick filters">
+          <button
+            type="button"
+            class="hero-tab-btn ${activeTab === "all" ? "is-active" : ""}"
+            data-tab-value="all"
+            role="tab"
+            aria-selected="${activeTab === "all" ? "true" : "false"}"
+          >
+            <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
+            <span>All</span>
+          </button>
+          <button
+            type="button"
+            class="hero-tab-btn ${activeTab === "Rooms" ? "is-active" : ""}"
+            data-tab-value="Rooms"
+            role="tab"
+            aria-selected="${activeTab === "Rooms" ? "true" : "false"}"
+          >
+            <i class="fa-solid fa-bed" aria-hidden="true"></i>
+            <span>Rooms</span>
+          </button>
+          <button
+            type="button"
+            class="hero-tab-btn ${activeTab === "Trending" ? "is-active" : ""}"
+            data-tab-value="Trending"
+            role="tab"
+            aria-selected="${activeTab === "Trending" ? "true" : "false"}"
+          >
+            <i class="fa-solid fa-fire" aria-hidden="true"></i>
+            <span>Trending</span>
+          </button>
+        </div>
+
+        <div class="hero-search-row-primary">
+          <select name="city" class="hero-select hero-select-city" aria-label="Select city">
+            <option value="">All Cities</option>
+            ${cityOptionsMarkup}
+          </select>
+
+          <div class="hero-input-wrap">
+            <i class="fa-solid fa-magnifying-glass hero-input-icon" aria-hidden="true"></i>
+            <input
+              type="search"
+              name="q"
+              class="hero-text-input"
+              placeholder="Search location, colony, or stay"
+              value="${escapeHtmlAttr(activeFilters.q)}"
+              aria-label="Search location, colony, or stay"
+            />
+          </div>
+
+          <button type="submit" class="hero-search-submit">Search</button>
+        </div>
+
+        <div class="hero-search-row-secondary">
+          <select name="budget" class="hero-select" aria-label="Select budget">
+            <option value="">Any Budget</option>
+            ${budgetOptions}
+          </select>
+
+          <select name="category" id="heroCategorySelect" class="hero-select" aria-label="Select hotel type">
+            <option value="">All Hotel Types</option>
+            ${categoryOptions}
+          </select>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+`) %>
+
+<% const selectedCategory = typeof activeCategory !== "undefined" ? activeCategory : ""; %>
+<div class="mobile-sticky-sentinel" id="mobileStickySentinel" aria-hidden="true"></div>
+<div class="mobile-sticky-spacer" id="mobileStickySpacer" aria-hidden="true"></div>
+<div class="mobile-sticky-controls" id="mobileStickyControls">
+  <div class="mobile-search-block">
+    <form class="mobile-search-row" role="search" action="/search" method="GET">
+      <div class="mobile-pill-input-wrap">
+        <i class="fa-solid fa-magnifying-glass mobile-pill-icon" aria-hidden="true"></i>
+        <input
+          class="mobile-pill-input"
+          type="search"
+          name="q"
+          placeholder="Search stays, cities..."
+          value="<%= activeFilters.q || '' %>"
+          aria-label="Search stays or cities"
+        />
+        <button class="mobile-pill-submit" type="submit" aria-label="Search">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+        </button>
+      </div>
+      <button
+        type="button"
+        class="mobile-filter-circle"
+        id="mobileFilterTrigger"
+        aria-label="Open filters"
+        aria-haspopup="dialog"
+        aria-controls="mobileFilterDialog"
+      >
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      </button>
+    </form>
+  </div>
+
+  <div id="filters" aria-label="Stay categories and tax toggle">
+  <div class="filters-track">
+    <a href="/listings" class="filter filter-all-mobile <%= !selectedCategory ? 'active' : '' %>">
+      <p>All</p>
+    </a>
+
+    <a href="/listings?category=Trending" class="filter <%= selectedCategory === 'Trending' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-fire" aria-hidden="true"></i></div>
+      <p>Trending</p>
+    </a>
+
+    <a href="/listings?category=Rooms" class="filter <%= selectedCategory === 'Rooms' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-bed" aria-hidden="true"></i></div>
+      <p>Rooms</p>
+    </a>
+
+    <a href="/listings?category=IconicCities" class="filter <%= selectedCategory === 'IconicCities' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-mountain-city" aria-hidden="true"></i></div>
+      <p>Iconic Cities</p>
+    </a>
+
+    <a href="/listings?category=Mountains" class="filter <%= selectedCategory === 'Mountains' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-mountain" aria-hidden="true"></i></div>
+      <p>Mountains</p>
+    </a>
+
+    <a href="/listings?category=Castles" class="filter <%= selectedCategory === 'Castles' ? 'active' : '' %>">
+      <div><i class="fa-brands fa-fort-awesome" aria-hidden="true"></i></div>
+      <p>Castles</p>
+    </a>
+
+    <a href="/listings?category=AmazingPools" class="filter <%= selectedCategory === 'AmazingPools' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-person-swimming" aria-hidden="true"></i></div>
+      <p>Amazing pools</p>
+    </a>
+
+    <a href="/listings?category=Camping" class="filter <%= selectedCategory === 'Camping' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-campground" aria-hidden="true"></i></div>
+      <p>Camping</p>
+    </a>
+
+    <a href="/listings?category=Farms" class="filter <%= selectedCategory === 'Farms' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-cow" aria-hidden="true"></i></div>
+      <p>Farms</p>
+    </a>
+
+    <a href="/listings?category=Arctic" class="filter <%= selectedCategory === 'Arctic' ? 'active' : '' %>">
+      <div><i class="fa-regular fa-snowflake" aria-hidden="true"></i></div>
+      <p>Arctic</p>
+    </a>
+
+    <a href="/listings?category=Domes" class="filter <%= selectedCategory === 'Domes' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-igloo" aria-hidden="true"></i></div>
+      <p>Domes</p>
+    </a>
+
+    <a href="/listings?category=boats" class="filter <%= selectedCategory === 'boats' ? 'active' : '' %>">
+      <div><i class="fa-solid fa-ship" aria-hidden="true"></i></div>
+      <p>Boats</p>
+    </a>
+  </div>
+
+  <div class="tax-toggle">
+    <div class="form-check form-switch form-check-reverse mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="switchCheckDefault" onchange="calculateGST(this)" />
+      <label class="form-check-label" for="switchCheckDefault">
+        <span class="tax-label-desktop">Display total after taxes</span>
+        <span class="tax-label-mobile">Tax</span>
+      </label>
+    </div>
+  </div>
+  </div>
+</div>
+
+<%
+  const categoryLabels = {
+    Trending: "Trending Hotels",
+    Rooms: "Rooms",
+    IconicCities: "Iconic Cities",
+    Mountains: "Mountain Stays",
+    Castles: "Castles",
+    AmazingPools: "Amazing Pools",
+    Camping: "Camping Stays",
+    Farms: "Farm Stays",
+    Arctic: "Arctic Stays",
+    Domes: "Dome Stays",
+    boats: "Boat Stays",
+  };
+  let topSectionHeading = "Trending Hotels";
+  if (activeFilters.city) {
+    topSectionHeading = "Stays in " + activeFilters.city;
+  } else if (activeFilters.q) {
+    topSectionHeading = 'Results for "' + activeFilters.q + '"';
+  } else if (selectedCategory && categoryLabels[selectedCategory]) {
+    topSectionHeading = categoryLabels[selectedCategory];
+  }
+%>
+
+<div class="listings-section-header">
+  <h2 class="browse-city-title"><%= topSectionHeading %></h2>
+  <a href="/listings/all" class="mobile-section-link">See All</a>
+</div>
+
+<% if (allListings.length === 0) { %>
+<div class="listings-empty-state">
+  <i class="fa-regular fa-compass" aria-hidden="true"></i>
+  <p class="listings-empty-title">No hotels found</p>
+  <p class="listings-empty-text">Try a different category or explore all available hotels.</p>
+  <a href="/listings" class="btn btn-dark edit-btn">View all hotels</a>
+</div>
+<% } else { %>
+<%
+  const savedList = typeof savedIds !== "undefined" && Array.isArray(savedIds) ? savedIds : [];
+  const firstBatch = allListings.slice(0, 6);
+  const restBatch = allListings.slice(6);
+%>
+<div id="listings-grid" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 mt-3">
+  <% for(let listing of firstBatch){ %>
+  <%
+    const rawImg = listing.image && listing.image.url ? listing.image.url : "";
+    const cardImg = typeof hdImageUrl === "function"
+      ? hdImageUrl(rawImg, 900)
+      : (rawImg || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=900&q=85");
+    const cardSaved = savedList.includes(String(listing.id));
+  %>
+  <a class="listing-link" href="/listings/<%=listing.id%>">
+    <div class="card col listings-card">
+      <div class="listing-img-frame">
+        <img
+          src="<%= cardImg %>"
+          class="card-img-top"
+          alt="<%= listing.title %>"
+          loading="lazy"
+          decoding="async"
+        />
+        <button
+          type="button"
+          class="mobile-card-heart <%= cardSaved ? 'is-saved' : '' %>"
+          data-save-id="<%= listing.id %>"
+          aria-label="<%= cardSaved ? 'Remove from saved' : 'Save stay' %>"
+        >
+          <i class="<%= cardSaved ? 'fa-solid' : 'fa-regular' %> fa-heart" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="mobile-card-meta-top">
+          <b class="listing-card-title"><%= listing.title %></b>
+          <span class="mobile-card-rating">
+            <i class="fa-solid fa-star" aria-hidden="true"></i> 4.9
+          </span>
+        </div>
+        <p class="mobile-card-loc">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+          <span><%= listing.location %><% if (listing.country) { %>, <%= listing.country %><% } %></span>
+        </p>
+        <div class="listing-card-price-row">
+          <p class="card-text mb-0">
+            <span class="desktop-card-title"><b><%= listing.title %></b><br /></span>
+            <strong class="listing-price-strong">&#8377;<span class="price" data-price="<%= listing.price || 0 %>"><%= listing.price ? listing.price.toLocaleString("en-IN") : 'Price not available' %></span></strong>
+            <span class="listing-night-label">/night</span>
+            <i class="tax-info">&nbsp;&nbsp; +18% GST</i>
+          </p>
+          <span class="mobile-card-plus" aria-hidden="true">
+            <i class="fa-solid fa-plus"></i>
+          </span>
+        </div>
+      </div>
+    </div>
+  </a>
+  <% } %>
+</div>
+
+<% if (cityList.length > 0) { %>
+<section class="browse-city-section" aria-label="Browse by City">
+  <div class="browse-city-header">
+    <h2 class="browse-city-title">Browse by City</h2>
+  </div>
+
+  <div class="browse-city-strip">
+    <% for (let cityItem of cityList) { %>
+    <%
+      const cityImg = typeof hdImageUrl === "function"
+        ? hdImageUrl(cityItem.imageUrl, 480)
+        : (cityItem.imageUrl || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=480&q=90");
+      const isSelectedCity = activeFilters.city && activeFilters.city.toLowerCase() === cityItem.name.toLowerCase();
+    %>
+    <a
+      href="/listings?city=<%= encodeURIComponent(cityItem.name) %>"
+      class="city-circle-card <%= isSelectedCity ? 'is-active' : '' %>"
+    >
+      <div class="city-circle-frame">
+        <img
+          src="<%= cityImg %>"
+          alt="<%= cityItem.name %>"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+      <span class="city-circle-name"><%= cityItem.name %></span>
+      <span class="city-circle-count">
+        <%= cityItem.count %> <%= cityItem.count === 1 ? "Hotel" : "Hotels" %>
+      </span>
+    </a>
+    <% } %>
+  </div>
+</section>
+<% } %>
+
+<% if (restBatch.length > 0) { %>
+<div class="listings-section-header mt-2">
+  <h2 class="browse-city-title">More Hotels</h2>
+</div>
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 mt-2 listings-rest-grid">
+  <% for(let listing of restBatch){ %>
+  <%
+    const rawImg = listing.image && listing.image.url ? listing.image.url : "";
+    const cardImg = typeof hdImageUrl === "function"
+      ? hdImageUrl(rawImg, 900)
+      : (rawImg || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=900&q=85");
+    const cardSaved = savedList.includes(String(listing.id));
+  %>
+  <a class="listing-link" href="/listings/<%=listing.id%>">
+    <div class="card col listings-card">
+      <div class="listing-img-frame">
+        <img
+          src="<%= cardImg %>"
+          class="card-img-top"
+          alt="<%= listing.title %>"
+          loading="lazy"
+          decoding="async"
+        />
+        <button
+          type="button"
+          class="mobile-card-heart <%= cardSaved ? 'is-saved' : '' %>"
+          data-save-id="<%= listing.id %>"
+          aria-label="<%= cardSaved ? 'Remove from saved' : 'Save stay' %>"
+        >
+          <i class="<%= cardSaved ? 'fa-solid' : 'fa-regular' %> fa-heart" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="mobile-card-meta-top">
+          <b class="listing-card-title"><%= listing.title %></b>
+          <span class="mobile-card-rating">
+            <i class="fa-solid fa-star" aria-hidden="true"></i> 4.9
+          </span>
+        </div>
+        <p class="mobile-card-loc">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+          <span><%= listing.location %><% if (listing.country) { %>, <%= listing.country %><% } %></span>
+        </p>
+        <div class="listing-card-price-row">
+          <p class="card-text mb-0">
+            <span class="desktop-card-title"><b><%= listing.title %></b><br /></span>
+            <strong class="listing-price-strong">&#8377;<span class="price" data-price="<%= listing.price || 0 %>"><%= listing.price ? listing.price.toLocaleString("en-IN") : 'Price not available' %></span></strong>
+            <span class="listing-night-label">/night</span>
+            <i class="tax-info">&nbsp;&nbsp; +18% GST</i>
+          </p>
+          <span class="mobile-card-plus" aria-hidden="true">
+            <i class="fa-solid fa-plus"></i>
+          </span>
+        </div>
+      </div>
+    </div>
+  </a>
+  <% } %>
+  <% if (restBatch.length % 3 !== 0) { %>
+  <a class="listing-link see-more-desktop-col" href="/listings/all">
+    <div class="card col listings-card">
+      <div class="see-more-card-box">
+        <span class="see-more-card-text">See More</span>
+        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+      </div>
+    </div>
+  </a>
+  <% } %>
+</div>
+<% } %>
+<% } %>
+
+
+
+<script>
+  (function initHeroSearchTabs() {
+    const tabInput = document.getElementById("heroTabInput");
+    const categorySelect = document.getElementById("heroCategorySelect");
+    const tabs = document.querySelectorAll(".hero-tab-btn");
+    if (!tabInput || !tabs.length) return;
+
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.tabValue || "all";
+        tabInput.value = val;
+        tabs.forEach((t) => {
+          const active = t === btn;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        if (categorySelect) {
+          categorySelect.value = val === "all" ? "" : val;
+        }
+      });
+    });
+  })();
+
+  (function initMobileStickyHeader() {
+    const sentinel = document.getElementById("mobileStickySentinel");
+    const spacer = document.getElementById("mobileStickySpacer");
+    const bar = document.getElementById("mobileStickyControls");
+    if (!sentinel || !spacer || !bar || typeof IntersectionObserver === "undefined") return;
+
+    const mq = window.matchMedia("(max-width: 767px)");
+    let pinned = false;
+
+    function syncHeight() {
+      if (mq.matches && pinned) {
+        spacer.style.height = bar.offsetHeight + "px";
+      } else {
+        spacer.style.height = "0px";
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!mq.matches) {
+          pinned = false;
+          bar.classList.remove("is-pinned");
+          spacer.style.height = "0px";
+          return;
+        }
+        const shouldPin = !entries[0].isIntersecting && entries[0].boundingClientRect.top < 0;
+        if (shouldPin !== pinned) {
+          pinned = shouldPin;
+          bar.classList.toggle("is-pinned", pinned);
+          syncHeight();
+        }
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(sentinel);
+    window.addEventListener("resize", () => {
+      if (!mq.matches) {
+        pinned = false;
+        bar.classList.remove("is-pinned");
+      }
+      syncHeight();
+    });
+  })();
+
+  (function initCardSaveButtons() {
+    document.querySelectorAll(".mobile-card-heart[data-save-id]").forEach((btn) => {
+      btn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = btn.dataset.saveId;
+        try {
+          const res = await fetch("/saved/" + id, {
+            method: "POST",
+            headers: { Accept: "application/json" },
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            const isSaved = Boolean(data.saved);
+            btn.classList.toggle("is-saved", isSaved);
+            btn.setAttribute("aria-label", isSaved ? "Remove from saved" : "Save stay");
+            const icon = btn.querySelector("i");
+            if (icon) icon.className = (isSaved ? "fa-solid" : "fa-regular") + " fa-heart";
+          }
+        } catch (err) {
+          // ignore transient network errors
+        }
+      });
+    });
+  })();
+
+  function calculateGST(taxSwitch) {
+
+    let prices = document.querySelectorAll(".price");
+
+    prices.forEach(function(price) {
+      let originalPrice = Number(price.dataset.price);
+
+      if (taxSwitch.checked) {
+        price.textContent =
+          (originalPrice * 1.18).toLocaleString("en-IN");
+      } else {
+        price.textContent =
+          originalPrice.toLocaleString("en-IN");
+      }
+    });
+  }
+</script>

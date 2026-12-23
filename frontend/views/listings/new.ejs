@@ -1,0 +1,268 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const amenityOptions = [
+    { name: "Wi-Fi", icon: "fa-solid fa-wifi" },
+    { name: "Pool", icon: "fa-solid fa-person-swimming" },
+    { name: "Parking", icon: "fa-solid fa-square-parking" },
+    { name: "Breakfast", icon: "fa-solid fa-mug-hot" },
+    { name: "Gym", icon: "fa-solid fa-dumbbell" },
+    { name: "Spa", icon: "fa-solid fa-spa" },
+  ];
+%>
+
+<div class="listing-form-shell mt-3 mb-5">
+  <h1 class="mobile-add-hotels-heading">Add Hotels</h1>
+  <form
+    method="post"
+    action="/listings"
+    novalidate
+    class="needs-validation listing-form-card"
+    enctype="multipart/form-data"
+    id="createListingForm"
+  >
+    <div class="listing-form-body">
+      <!-- Section 1: Basic Information -->
+      <section class="listing-form-section" aria-labelledby="sectionBasicInfo">
+        <h2 id="sectionBasicInfo" class="listing-form-heading">Basic Information</h2>
+
+        <div class="mb-3">
+          <label for="title" class="lf-label">Hotel / Stay Name</label>
+          <input
+            name="listing[title]"
+            placeholder="e.g., Grand Plaza Resort & Spa"
+            type="text"
+            class="form-control lf-input"
+            id="title"
+            required
+          />
+          <div class="invalid-feedback">Please enter a stay name.</div>
+        </div>
+
+        <div class="mb-3">
+          <label for="description" class="lf-label">Description</label>
+          <textarea
+            name="listing[description]"
+            placeholder="Describe the hotel, atmosphere, key features, and unique guest experiences..."
+            rows="3"
+            class="form-control lf-textarea"
+            id="description"
+            required
+          ></textarea>
+          <div class="invalid-feedback">Please enter a short description.</div>
+        </div>
+
+        <div class="lf-grid-2 mb-3">
+          <div>
+            <label for="location" class="lf-label">City / Location</label>
+            <div class="lf-icon-input-wrap">
+              <i class="fa-solid fa-location-dot lf-leading-icon" aria-hidden="true"></i>
+              <input
+                name="listing[location]"
+                placeholder="e.g., Jaipur, Goa, Manali"
+                type="text"
+                class="form-control lf-input lf-input--icon"
+                id="location"
+                required
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a city or location.</div>
+          </div>
+
+          <div>
+            <label for="country" class="lf-label">Country</label>
+            <div class="lf-icon-input-wrap">
+              <i class="fa-solid fa-globe lf-leading-icon" aria-hidden="true"></i>
+              <input
+                name="listing[country]"
+                placeholder="e.g., India"
+                type="text"
+                class="form-control lf-input lf-input--icon"
+                id="country"
+                required
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a country.</div>
+          </div>
+        </div>
+
+        <div class="lf-grid-2">
+          <div>
+            <label for="price" class="lf-label">Price per Night (&#8377;)</label>
+            <div class="lf-icon-input-wrap">
+              <span class="lf-leading-icon lf-currency-prefix" aria-hidden="true">&#8377;</span>
+              <input
+                name="listing[price]"
+                placeholder="2400"
+                type="number"
+                min="0"
+                class="form-control lf-input lf-input--icon price"
+                id="price"
+                required
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a valid price.</div>
+          </div>
+
+          <div>
+            <label for="category" class="lf-label">Room / Stay Type</label>
+            <select name="listing[category]" id="category" class="form-select lf-input" required>
+              <option value="" selected disabled>Select category</option>
+              <option value="Trending">Trending</option>
+              <option value="Rooms">Rooms</option>
+              <option value="IconicCities">Iconic Cities</option>
+              <option value="Mountains">Mountains</option>
+              <option value="Castles">Castles</option>
+              <option value="AmazingPools">Amazing Pools</option>
+              <option value="Camping">Camping</option>
+              <option value="Farms">Farms</option>
+              <option value="Arctic">Arctic</option>
+              <option value="Domes">Domes</option>
+              <option value="boats">Boats</option>
+            </select>
+            <div class="invalid-feedback">Please select a category.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Amenities -->
+      <section class="listing-form-section" aria-labelledby="sectionDetails">
+        <h2 id="sectionDetails" class="listing-form-heading">Amenities</h2>
+
+        <div class="lf-amenities-grid">
+          <% amenityOptions.forEach((item, idx) => { %>
+          <label class="lf-amenity-chip" for="amenity-<%= idx %>">
+            <input
+              type="checkbox"
+              id="amenity-<%= idx %>"
+              name="listing[amenities]"
+              value="<%= item.name %>"
+              class="lf-amenity-checkbox"
+            />
+            <i class="<%= item.icon %>" aria-hidden="true"></i>
+            <span><%= item.name %></span>
+          </label>
+          <% }) %>
+        </div>
+      </section>
+
+      <!-- Section 3: Media & Photos -->
+      <section class="listing-form-section listing-form-section--last" aria-labelledby="sectionMedia">
+        <h2 id="sectionMedia" class="listing-form-heading">Media &amp; Photos</h2>
+
+        <label for="image" class="lf-label">Hotel Photos</label>
+        <div class="lf-media-row">
+          <div class="lf-dropzone" id="imageDropzone" tabindex="0" role="button" aria-label="Upload hotel photo">
+            <input
+              name="listing[image]"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              class="lf-file-input"
+              id="image"
+              required
+            />
+            <i class="fa-solid fa-cloud-arrow-up lf-dropzone-icon" aria-hidden="true"></i>
+            <div class="lf-dropzone-copy">
+              <p class="lf-dropzone-main">
+                Drag and drop image here, or <span class="lf-browse-link">browse</span>
+              </p>
+              <p class="lf-dropzone-sub">Supports JPEG, PNG, WEBP up to 10MB</p>
+            </div>
+          </div>
+
+          <div class="lf-preview-slot" id="imagePreviewSlot" hidden>
+            <img id="imagePreviewImg" src="" alt="Selected stay preview" />
+          </div>
+
+          <button type="button" class="lf-add-photo-tile" id="addMorePhotoTile" aria-label="Choose photo">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="invalid-feedback d-block" id="imageErrorMsg" hidden>Please upload a stay photo.</div>
+      </section>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="listing-form-footer">
+      <a href="/listings" class="btn lf-cancel-btn">Cancel</a>
+      <button type="submit" class="btn lf-save-btn">
+        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>
+        <span>Save Hotel</span>
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+  (function initListingFormDropzone() {
+    const form = document.getElementById("createListingForm");
+    const fileInput = document.getElementById("image");
+    const dropzone = document.getElementById("imageDropzone");
+    const addTile = document.getElementById("addMorePhotoTile");
+    const previewSlot = document.getElementById("imagePreviewSlot");
+    const previewImg = document.getElementById("imagePreviewImg");
+    const imageError = document.getElementById("imageErrorMsg");
+    if (!fileInput || !dropzone) return;
+
+    function showPreview(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewSlot.hidden = false;
+        if (imageError) imageError.hidden = true;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    dropzone.addEventListener("click", (e) => {
+      if (e.target !== fileInput) fileInput.click();
+    });
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+    if (addTile) {
+      addTile.addEventListener("click", () => fileInput.click());
+    }
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        showPreview(fileInput.files[0]);
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("is-dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("is-dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) {
+        const dt = new DataTransfer();
+        dt.items.add(files[0]);
+        fileInput.files = dt.files;
+        showPreview(files[0]);
+      }
+    });
+
+    if (form) {
+      form.addEventListener("submit", () => {
+        if (imageError) {
+          imageError.hidden = Boolean(fileInput.files && fileInput.files.length > 0);
+        }
+      });
+    }
+  })();
+</script>

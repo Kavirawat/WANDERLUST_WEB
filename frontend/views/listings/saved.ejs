@@ -1,0 +1,56 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="bookings-page mt-4 mb-5">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-4">
+    <h1 class="h3 fw-bold mb-0">
+      Saved Stays <% if (savedListings.length > 0) { %><span class="text-muted fw-normal fs-5">&middot; <%= savedListings.length %></span><% } %>
+    </h1>
+    <a href="/listings" class="btn btn-outline-dark btn-sm">Explore Stays</a>
+  </div>
+
+  <% if (savedListings.length === 0) { %>
+  <div class="listings-empty-state">
+    <i class="fa-regular fa-heart" aria-hidden="true"></i>
+    <p class="listings-empty-title">No saved stays yet</p>
+    <p class="listings-empty-text">Tap the heart icon or the 3-dots menu on any hotel to save it here.</p>
+    <a href="/listings" class="btn btn-dark edit-btn">Explore stays</a>
+  </div>
+  <% } else { %>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    <% for (let listing of savedListings) { %>
+    <%
+      const rawImg = listing.image && listing.image.url ? listing.image.url : "";
+      const cardImg = typeof hdImageUrl === "function"
+        ? hdImageUrl(rawImg, 1200)
+        : (rawImg || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1200&q=90");
+    %>
+    <div class="col">
+      <div class="card listings-card h-100">
+        <div class="listing-img-frame position-relative">
+          <a href="/listings/<%= listing.id %>">
+            <img src="<%= cardImg %>" class="card-img-top" alt="<%= listing.title %>" loading="lazy" decoding="async" />
+          </a>
+          <form action="/saved/<%= listing.id %>" method="POST" class="saved-remove-form">
+            <button type="submit" class="saved-heart-btn is-saved" aria-label="Remove <%= listing.title %> from saved">
+              <i class="fa-solid fa-heart" aria-hidden="true"></i>
+            </button>
+          </form>
+        </div>
+        <div class="card-body">
+          <a href="/listings/<%= listing.id %>" class="listing-link text-dark">
+            <p class="fw-bold mb-1"><%= listing.title %></p>
+            <p class="text-muted small mb-1">
+              <i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i><%= listing.location %>, <%= listing.country %>
+            </p>
+            <p class="price fw-semibold mb-0">
+              &#8377;<%= listing.price ? listing.price.toLocaleString("en-IN") : 'Price not available' %>
+              <span class="fw-normal text-muted small">/ night</span>
+            </p>
+          </a>
+        </div>
+      </div>
+    </div>
+    <% } %>
+  </div>
+  <% } %>
+</div>

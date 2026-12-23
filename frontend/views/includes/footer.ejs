@@ -1,0 +1,67 @@
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand-col">
+        <a href="/listings" class="footer-brand">
+          <i class="fa-regular fa-compass" aria-hidden="true"></i>
+          <span>WanderLust</span>
+        </a>
+        <p class="footer-tagline">
+          Handpicked rooms, mountain cabins, beachfront villas, and boutique stays ready to book.
+        </p>
+      </div>
+
+      <nav class="footer-col" aria-label="Explore stays">
+        <h2 class="footer-heading">Explore</h2>
+        <ul class="footer-links">
+          <li><a href="/listings">All Stays</a></li>
+          <li><a href="/listings?category=Rooms">Rooms</a></li>
+          <li><a href="/listings?category=Mountains">Mountains</a></li>
+          <li><a href="/listings?category=AmazingPools">Amazing Pools</a></li>
+          <li><a href="/listings?category=Camping">Camping</a></li>
+        </ul>
+      </nav>
+
+      <nav class="footer-col" aria-label="Account and hosting">
+        <h2 class="footer-heading">Account</h2>
+        <ul class="footer-links">
+          <li><a href="/listings/new">List Your Home</a></li>
+          <li><a href="/bookings">My Bookings</a></li>
+          <% if (!currUser) { %>
+          <li><a href="/signup">Sign Up</a></li>
+          <li><a href="/login">Log In</a></li>
+          <% } else { %>
+          <li><a href="/logout">Log Out</a></li>
+          <% } %>
+        </ul>
+      </nav>
+
+      <nav class="footer-col" aria-label="Help and region">
+        <h2 class="footer-heading">Support</h2>
+        <ul class="footer-links">
+          <li><a href="/forgot">Reset Password</a></li>
+          <li><a href="mailto:support@wanderlust.com">Contact Support</a></li>
+          <li class="footer-meta-item">INR (&#8377;) &middot; India</li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="footer-bottom">
+      <p class="footer-copy mb-0">
+        &copy; <%= new Date().getFullYear() %> WanderLust Private Limited
+      </p>
+
+      <div class="footer-socials" aria-label="Social media">
+        <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="WanderLust on Facebook">
+          <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+        </a>
+        <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="WanderLust on Instagram">
+          <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+        </a>
+        <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="WanderLust on LinkedIn">
+          <i class="fa-brands fa-linkedin-in" aria-hidden="true"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>

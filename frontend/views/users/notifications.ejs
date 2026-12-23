@@ -1,0 +1,67 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const guestView = typeof isGuest !== "undefined" && isGuest;
+  const list = Array.isArray(notifications) ? notifications : [];
+  const hasUnread = list.some((n) => !n.isRead);
+%>
+
+<div class="notifications-page mt-4 mb-5">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <h1 class="h3 fw-bold mb-0">Notifications</h1>
+    <% if (!guestView && hasUnread) { %>
+    <form action="/notifications/read-all" method="POST" class="mb-0">
+      <button type="submit" class="btn btn-outline-dark btn-sm">Mark all as read</button>
+    </form>
+    <% } %>
+  </div>
+
+  <% if (guestView) { %>
+  <div class="listings-empty-state">
+    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+    <p class="listings-empty-title">Log in to view notifications</p>
+    <p class="listings-empty-text">Get notified whenever a new hotel is added or a guest books your hotel.</p>
+    <a href="/login" class="btn btn-dark edit-btn">Log In</a>
+  </div>
+  <% } else if (list.length === 0) { %>
+  <div class="listings-empty-state">
+    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+    <p class="listings-empty-title">No notifications yet</p>
+    <p class="listings-empty-text">You'll see alerts here when new hotels are published or someone books your hotel.</p>
+    <a href="/listings" class="btn btn-dark edit-btn">Explore Hotels</a>
+  </div>
+  <% } else { %>
+  <div class="notifications-list">
+    <% for (let item of list) { %>
+    <%
+      const isBooking = item.type === "new_booking";
+      const timeLabel = new Date(item.createdAt).toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    %>
+    <a
+      href="/notifications/<%= item._id %>/open"
+      class="notification-card <%= !item.isRead ? 'notification-card--unread' : '' %>"
+    >
+      <span class="notification-icon <%= isBooking ? 'notification-icon--booking' : 'notification-icon--hotel' %>" aria-hidden="true">
+        <i class="fa-solid <%= isBooking ? 'fa-calendar-check' : 'fa-hotel' %>"></i>
+      </span>
+
+      <div class="notification-body">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <span class="notification-title"><%= item.title %></span>
+          <span class="notification-time"><%= timeLabel %></span>
+        </div>
+        <p class="notification-msg mb-0"><%= item.message %></p>
+      </div>
+
+      <% if (!item.isRead) { %>
+      <span class="notification-unread-dot" aria-label="Unread"></span>
+      <% } %>
+    </a>
+    <% } %>
+  </div>
+  <% } %>
+</div>

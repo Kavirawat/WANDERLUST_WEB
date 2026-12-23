@@ -1,0 +1,206 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const guestMode = typeof isGuestPreview !== "undefined" && isGuestPreview;
+  const hostList = typeof receivedBookings !== "undefined" && Array.isArray(receivedBookings) ? receivedBookings : [];
+  const showHostTab = !guestMode && (typeof hasOwnedListings !== "undefined" && hasOwnedListings || hostList.length > 0);
+  const currentView = typeof activeView !== "undefined" && activeView === "host" && showHostTab ? "host" : "trips";
+  const activeList = currentView === "host" ? hostList : bookings;
+%>
+
+<div class="bookings-page mt-4 mb-5">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <h1 class="h3 fw-bold mb-0">
+      <%= currentView === "host" ? "Your Hotel Bookings" : "Bookings" %>
+    </h1>
+    <a href="/listings" class="btn btn-outline-dark btn-sm">Explore Stays</a>
+  </div>
+
+  <% if (showHostTab) { %>
+  <div class="bookings-view-tabs mb-4" role="tablist" aria-label="Booking views">
+    <a
+      href="/bookings"
+      class="bookings-view-tab <%= currentView === 'trips' ? 'is-active' : '' %>"
+      role="tab"
+      aria-selected="<%= currentView === 'trips' ? 'true' : 'false' %>"
+    >
+      My Bookings
+    </a>
+    <a
+      href="/bookings?view=host"
+      class="bookings-view-tab <%= currentView === 'host' ? 'is-active' : '' %>"
+      role="tab"
+      aria-selected="<%= currentView === 'host' ? 'true' : 'false' %>"
+    >
+      Your Hotel Bookings
+      <% if (hostList.length > 0) { %>
+      <span class="bookings-tab-badge"><%= hostList.length %></span>
+      <% } %>
+    </a>
+  </div>
+  <% } %>
+
+  <% if (activeList.length === 0) { %>
+  <div class="listings-empty-state">
+    <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+    <p class="listings-empty-title">
+      <%= currentView === "host" ? "No guest bookings yet" : "No bookings yet" %>
+    </p>
+    <p class="listings-empty-text">
+      <%= currentView === "host"
+        ? "When another user books one of your hotels, their reservation will appear right here."
+        : "Pick a stay and select your check-in and check-out dates to reserve a room." %>
+    </p>
+    <a href="/listings" class="btn btn-dark edit-btn">Explore stays</a>
+  </div>
+  <% } else { %>
+  <div class="d-flex flex-column gap-3">
+    <% for (let booking of activeList) { %>
+    <%
+      const listing = booking.listing;
+      const listingTitle = listing ? listing.title : "Hotel no longer available";
+      const rawThumb = listing && listing.image && listing.image.url ? listing.image.url : "";
+      const listingImg = typeof hdImageUrl === "function"
+        ? hdImageUrl(rawThumb, 800)
+        : (rawThumb || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=90");
+      const checkInText = new Date(booking.checkIn).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+      const checkOutText = new Date(booking.checkOut).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    %>
+
+    <% if (guestMode) { %>
+    <a href="/login" class="booking-guest-card-link">
+      <article class="booking-item-card">
+        <img src="<%= listingImg %>" alt="<%= listingTitle %>" class="booking-item-thumb" />
+
+        <div class="booking-item-body">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+              <span class="booking-item-title"><%= listingTitle %></span>
+              <% if (listing) { %>
+              <p class="text-muted small mb-1"><%= listing.location %>, <%= listing.country %></p>
+              <% } %>
+            </div>
+
+            <span class="booking-status booking-status--<%= booking.status %>">
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              Booked
+            </span>
+          </div>
+
+          <div class="booking-item-details mt-2">
+            <span><strong>Dates:</strong> <%= checkInText %> &ndash; <%= checkOutText %></span>
+            <span><strong>Stay:</strong> <%= booking.nights %> <%= booking.nights === 1 ? "night" : "nights" %> &middot; <%= booking.guests %> <%= booking.guests === 1 ? "guest" : "guests" %></span>
+            <span class="price"><strong>Total:</strong> &#8377;<%= booking.totalPrice.toLocaleString("en-IN") %></span>
+          </div>
+
+          <p class="text-muted small mt-2 mb-0">Tap to log in and manage bookings</p>
+        </div>
+      </article>
+    </a>
+    <% } else { %>
+    <article class="booking-item-card">
+      <img src="<%= listingImg %>" alt="<%= listingTitle %>" class="booking-item-thumb" />
+
+      <div class="booking-item-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <% if (listing) { %>
+            <a href="/listings/<%= listing._id %>" class="booking-item-title"><%= listingTitle %></a>
+            <p class="text-muted small mb-1"><%= listing.location %>, <%= listing.country %></p>
+            <% } else { %>
+            <span class="booking-item-title"><%= listingTitle %></span>
+            <% } %>
+          </div>
+
+          <span class="booking-status booking-status--<%= booking.status %>">
+            <i class="fa-solid <%= booking.status === 'confirmed' ? 'fa-circle-check' : 'fa-circle-xmark' %>" aria-hidden="true"></i>
+            <%= booking.status === "confirmed" ? "Confirmed" : "Cancelled" %>
+          </span>
+        </div>
+
+        <% if (currentView === "host" && booking.user) { %>
+        <p class="small mb-1">
+          <strong>Booked by:</strong>
+          <%= booking.user.fullName || "@" + booking.user.username %>
+          <% if (booking.user.email) { %> (<%= booking.user.email %>)<% } %>
+          <% if (booking.user.phone) { %> &middot; <%= booking.user.phone %><% } %>
+        </p>
+        <% } %>
+
+        <div class="booking-item-details mt-2">
+          <span><strong>Dates:</strong> <%= checkInText %> &ndash; <%= checkOutText %></span>
+          <span><strong>Stay:</strong> <%= booking.nights %> <%= booking.nights === 1 ? "night" : "nights" %> &middot; <%= booking.guests %> <%= booking.guests === 1 ? "guest" : "guests" %></span>
+          <span class="price"><strong>Total:</strong> &#8377;<%= booking.totalPrice.toLocaleString("en-IN") %> <span class="text-muted small">(incl. GST)</span></span>
+        </div>
+
+        <% if (booking.status === "confirmed") { %>
+        <div class="mt-3">
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm cancel-booking-trigger"
+            data-booking-id="<%= booking._id %>"
+            data-listing-title="<%= listingTitle %>"
+            data-dates="<%= checkInText %> to <%= checkOutText %>"
+          >
+            Cancel booking
+          </button>
+        </div>
+        <% } %>
+      </div>
+    </article>
+    <% } %>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+
+<% if (!guestMode) { %>
+<dialog id="cancelBookingDialog" class="booking-dialog" role="alertdialog" aria-labelledby="cancelDialogTitle" aria-describedby="cancelDialogDesc">
+  <h2 id="cancelDialogTitle" class="h5 fw-bold mb-2">Cancel booking?</h2>
+  <p id="cancelDialogDesc" class="text-muted mb-4">Your reserved dates will be released for other guests.</p>
+  <form method="POST" id="cancelBookingForm" class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-dark" id="keepBookingBtn">Keep booking</button>
+    <button type="submit" class="btn btn-danger">Cancel booking</button>
+  </form>
+</dialog>
+
+<script>
+  (function initCancelDialog() {
+    const dialog = document.getElementById("cancelBookingDialog");
+    const form = document.getElementById("cancelBookingForm");
+    const titleEl = document.getElementById("cancelDialogTitle");
+    const descEl = document.getElementById("cancelDialogDesc");
+    const keepBtn = document.getElementById("keepBookingBtn");
+
+    if (!dialog || !form) return;
+
+    document.querySelectorAll(".cancel-booking-trigger").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const bookingId = btn.dataset.bookingId;
+        const listingTitle = btn.dataset.listingTitle;
+        const dates = btn.dataset.dates;
+
+        titleEl.textContent = "Cancel booking for " + listingTitle + "?";
+        descEl.textContent =
+          "The reservation for " + dates + " will be cancelled and those dates will become available again.";
+        form.action = "/bookings/" + bookingId + "/cancel?_method=PATCH";
+
+        dialog.showModal();
+        keepBtn.focus();
+      });
+    });
+
+    keepBtn.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  })();
+</script>
+<% } %>

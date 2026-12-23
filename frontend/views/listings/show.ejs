@@ -1,0 +1,518 @@
+<% layout("/layouts/boilerplate") %>
+<% block('head').append(`
+  <script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.9.0/maptiler-sdk.umd.min.js"></script>
+  <link href="https://cdn.maptiler.com/maptiler-sdk-js/v3.9.0/maptiler-sdk.css" rel="stylesheet" />
+`) %>
+<%
+  const bookedRanges = typeof upcomingBookings !== "undefined" ? upcomingBookings : [];
+  const todayIso = new Date().toISOString().split("T")[0];
+  const tomorrowDate = new Date(Date.now() + 86400000);
+  const tomorrowIso = tomorrowDate.toISOString().split("T")[0];
+  const nightlyPrice = Number(listing.price) || 0;
+  const reviewCount = listing.reviews ? listing.reviews.length : 0;
+  const avgRating = reviewCount
+    ? (listing.reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviewCount).toFixed(1)
+    : "4.8";
+  const rawShowImgTop = listing.image && listing.image.url ? listing.image.url : "";
+  const showHdImgTop = typeof hdImageUrl === "function"
+    ? hdImageUrl(rawShowImgTop, 1800)
+    : (rawShowImgTop || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1800&q=90");
+  const savedList = typeof savedIds !== "undefined" && Array.isArray(savedIds) ? savedIds : [];
+  const isListingSaved = savedList.includes(String(listing.id));
+%>
+<script>
+  const mapToken = "<%= process.env.MAP_TOKEN %>";
+  const coordinates = <%- JSON.stringify(listing.geometry && listing.geometry.coordinates ? listing.geometry.coordinates : []) %>;
+</script>
+
+<!-- Mobile-only full-bleed top hero with floating Back button & 3-dots menu (Save + Share) -->
+<div class="mobile-detail-hero">
+  <img src="<%= showHdImgTop %>" alt="<%= listing.title %>" class="mobile-detail-hero-img" fetchpriority="high" />
+  <div class="mobile-detail-topbar">
+    <a href="/listings" class="mobile-detail-circle-btn" aria-label="Back to stays">
+      <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    </a>
+    <span class="mobile-detail-top-title">Detail Bookings</span>
+    <div class="detail-more-wrap">
+      <button
+        type="button"
+        class="mobile-detail-circle-btn"
+        id="detailMoreBtn"
+        aria-label="More options"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="detailMoreMenu"
+      >
+        <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+      </button>
+
+      <div class="detail-more-menu" id="detailMoreMenu" role="menu" hidden>
+        <button
+          type="button"
+          class="detail-more-item <%= isListingSaved ? 'is-saved' : '' %>"
+          id="detailSaveBtn"
+          role="menuitem"
+          data-listing-id="<%= listing.id %>"
+          data-saved="<%= isListingSaved ? 'true' : 'false' %>"
+        >
+          <i class="<%= isListingSaved ? 'fa-solid' : 'fa-regular' %> fa-heart" aria-hidden="true"></i>
+          <span id="detailSaveLabel"><%= isListingSaved ? "Saved" : "Save" %></span>
+        </button>
+
+        <button
+          type="button"
+          class="detail-more-item"
+          id="detailShareBtn"
+          role="menuitem"
+          data-title="<%= listing.title %>"
+          data-location="<%= listing.location %>, <%= listing.country %>"
+        >
+          <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+          <span>Share</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="detail-toast" id="detailToast" role="status" aria-live="polite" hidden></div>
+
+<div class="listing-detail-shell mb-5">
+  <div class="mobile-detail-header-row">
+    <h1 class="listing-detail-title"><%= listing.title %></h1>
+    <span class="mobile-detail-inline-price price">
+      &#8377;<%= nightlyPrice.toLocaleString("en-IN") %><small>/night</small>
+    </span>
+  </div>
+  <p class="listing-detail-meta">
+    <i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i>
+    <%= listing.location %>, <%= listing.country %>
+    <% if (listing.category) { %> &middot; <%= listing.category %> <% } %>
+  </p>
+  <p class="mobile-detail-rating-line">
+    <i class="fa-solid fa-star" aria-hidden="true"></i>
+    <strong><%= avgRating %></strong> Rating (<%= reviewCount %> <%= reviewCount === 1 ? "Review" : "Reviews" %>)
+  </p>
+
+  <div class="row g-4 align-items-start mt-1">
+    <div class="col-lg-7">
+      <div class="card show-card listings-card">
+        <img
+          src="<%= showHdImgTop %>"
+          class="card-img-top show-img desktop-show-img"
+          alt="<%= listing.title %>"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <div class="card-body pt-3">
+          <div class="mobile-property-chips">
+            <% if (listing.category) { %>
+            <span class="mobile-prop-chip"><i class="fa-solid fa-house" aria-hidden="true"></i> <%= listing.category %></span>
+            <% } %>
+            <% if (Array.isArray(listing.amenities) && listing.amenities.length > 0) { %>
+              <% for (let amenity of listing.amenities) { %>
+              <span class="mobile-prop-chip"><i class="fa-solid fa-check" aria-hidden="true"></i> <%= amenity %></span>
+              <% } %>
+            <% } else { %>
+            <span class="mobile-prop-chip"><i class="fa-solid fa-bed" aria-hidden="true"></i> Deluxe Stay</span>
+            <span class="mobile-prop-chip"><i class="fa-solid fa-wifi" aria-hidden="true"></i> Free Wi-Fi</span>
+            <% } %>
+          </div>
+          <div class="mobile-host-row">
+            <span class="mobile-host-avatar" aria-hidden="true">
+              <%= listing.owner && listing.owner.username ? listing.owner.username.charAt(0).toUpperCase() : "H" %>
+            </span>
+            <div>
+              <span class="mobile-host-label">Host</span>
+              <strong class="mobile-host-name"><%= listing.owner ? listing.owner.username : "Unknown Owner" %></strong>
+            </div>
+          </div>
+          <p class="card-text text-muted mb-2 desktop-host-line">
+            Hosted by <strong><%= listing.owner ? listing.owner.username : "Unknown Owner" %></strong>
+          </p>
+          <p class="card-text mb-3"><%= listing.description %></p>
+          <p class="card-text fs-5 fw-semibold price mb-1 desktop-price-line">
+            &#8377;<%= listing.price ? listing.price.toLocaleString("en-IN") : 'Price not available' %>
+            <span class="fs-6 fw-normal text-muted">/ night</span>
+          </p>
+        </div>
+      </div>
+
+      <% if(currUser && listing.owner && listing.owner._id.equals(currUser._id)) { %>
+      <% const hostBookings = typeof ownerBookings !== "undefined" && Array.isArray(ownerBookings) ? ownerBookings : []; %>
+      <div class="d-flex flex-wrap gap-2 mt-2 mb-4">
+        <a href="/listings/<%= listing.id %>/edit" class="btn btn-dark edit-btn px-4">Edit</a>
+        <a href="#yourListingBookings" class="btn btn-outline-dark px-3">
+          Your Bookings<% if (hostBookings.length > 0) { %> (<%= hostBookings.length %>)<% } %>
+        </a>
+        <form method="post" action="/listings/<%= listing.id %>?_method=DELETE">
+          <button class="btn btn-outline-danger px-4">Delete</button>
+        </form>
+      </div>
+
+      <section id="yourListingBookings" class="host-bookings-panel mb-4" aria-label="Guest bookings for your hotel">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h2 class="h5 fw-bold mb-0">Your Bookings</h2>
+          <a href="/bookings?view=host" class="small text-decoration-none">View all</a>
+        </div>
+
+        <% if (hostBookings.length === 0) { %>
+        <p class="text-muted small mb-0">No guests have booked this hotel yet.</p>
+        <% } else { %>
+        <div class="d-flex flex-column gap-2">
+          <% for (let hb of hostBookings) { %>
+          <div class="host-booking-row">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div>
+                <strong><%= hb.user ? (hb.user.fullName || "@" + hb.user.username) : "Guest" %></strong>
+                <% if (hb.user && hb.user.email) { %>
+                <span class="text-muted small ms-1">&middot; <%= hb.user.email %></span>
+                <% } %>
+                <% if (hb.user && hb.user.phone) { %>
+                <div class="text-muted small">Phone: <%= hb.user.phone %></div>
+                <% } %>
+              </div>
+              <span class="booking-status booking-status--<%= hb.status %>">
+                <i class="fa-solid <%= hb.status === 'confirmed' ? 'fa-circle-check' : 'fa-circle-xmark' %>" aria-hidden="true"></i>
+                <%= hb.status === "confirmed" ? "Confirmed" : "Cancelled" %>
+              </span>
+            </div>
+            <div class="small text-muted mt-1 d-flex flex-wrap gap-3">
+              <span>
+                <%= new Date(hb.checkIn).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) %>
+                &ndash;
+                <%= new Date(hb.checkOut).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) %>
+              </span>
+              <span><%= hb.nights %> <%= hb.nights === 1 ? "night" : "nights" %> &middot; <%= hb.guests %> <%= hb.guests === 1 ? "guest" : "guests" %></span>
+              <span class="price fw-semibold text-dark">&#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></span>
+            </div>
+            <% if (hb.status === "confirmed") { %>
+            <form action="/bookings/<%= hb._id %>/cancel?_method=PATCH" method="POST" class="mt-2">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Cancel booking</button>
+            </form>
+            <% } %>
+          </div>
+          <% } %>
+        </div>
+        <% } %>
+      </section>
+      <% } %>
+    </div>
+
+    <div class="col-lg-5">
+      <aside class="booking-card" aria-label="Reserve this stay">
+        <div class="booking-card-header">
+          <span class="booking-rate price">
+            &#8377;<%= nightlyPrice.toLocaleString("en-IN") %>
+          </span>
+          <span class="text-muted">/ night</span>
+        </div>
+
+        <form
+          action="/bookings/listings/<%= listing.id %>"
+          method="POST"
+          class="needs-validation"
+          novalidate
+          id="bookingForm"
+          data-price="<%= nightlyPrice %>"
+        >
+          <div class="booking-date-grid">
+            <div class="booking-field">
+              <label for="bookingCheckIn" class="booking-label">Check-in</label>
+              <input
+                type="date"
+                id="bookingCheckIn"
+                name="booking[checkIn]"
+                class="form-control"
+                min="<%= todayIso %>"
+                value="<%= todayIso %>"
+                required
+              />
+            </div>
+            <div class="booking-field">
+              <label for="bookingCheckOut" class="booking-label">Check-out</label>
+              <input
+                type="date"
+                id="bookingCheckOut"
+                name="booking[checkOut]"
+                class="form-control"
+                min="<%= tomorrowIso %>"
+                value="<%= tomorrowIso %>"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="booking-field mt-3">
+            <label for="bookingGuests" class="booking-label">Guests</label>
+            <select id="bookingGuests" name="booking[guests]" class="form-select" required>
+              <% for (let g = 1; g <= 10; g++) { %>
+              <option value="<%= g %>"><%= g %> <%= g === 1 ? "guest" : "guests" %></option>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="booking-summary" id="bookingSummary">
+            <div class="booking-summary-row">
+              <span id="bookingNightsLabel">&#8377;<%= nightlyPrice.toLocaleString("en-IN") %> &times; 1 night</span>
+              <span class="price" id="bookingBaseTotal">&#8377;<%= nightlyPrice.toLocaleString("en-IN") %></span>
+            </div>
+            <div class="booking-summary-row">
+              <span>GST (18%)</span>
+              <span class="price" id="bookingTaxTotal">&#8377;<%= Math.round(nightlyPrice * 0.18).toLocaleString("en-IN") %></span>
+            </div>
+            <div class="booking-summary-row booking-summary-total">
+              <span>Total</span>
+              <span class="price" id="bookingGrandTotal">&#8377;<%= (nightlyPrice + Math.round(nightlyPrice * 0.18)).toLocaleString("en-IN") %></span>
+            </div>
+          </div>
+
+          <% if (currUser) { %>
+          <button type="submit" class="btn booking-submit-btn w-100 mt-3" id="bookingSubmitBtn">
+            Reserve Stay
+          </button>
+          <% } else { %>
+          <a href="/login" class="btn booking-submit-btn w-100 mt-3">
+            Log in to Reserve
+          </a>
+          <% } %>
+        </form>
+
+        <% if (bookedRanges.length > 0) { %>
+        <div class="booking-reserved-list mt-3">
+          <p class="booking-reserved-label">Already reserved dates</p>
+          <ul>
+            <% for (let range of bookedRanges) { %>
+            <li>
+              <%= new Date(range.checkIn).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) %>
+              &ndash;
+              <%= new Date(range.checkOut).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) %>
+            </li>
+            <% } %>
+          </ul>
+        </div>
+        <% } %>
+      </aside>
+    </div>
+  </div>
+
+  <hr class="my-4" />
+
+  <div class="row">
+    <div class="col-lg-7">
+      <% if(currUser) { %>
+      <h2 class="h4 mb-3">Leave a Review</h2>
+      <form action="/listings/<%= listing.id %>/reviews" method="post" novalidate class="needs-validation mb-4">
+        <div class="mb-3">
+          <label for="rating" class="form-label">Rating</label>
+          <fieldset class="starability-slot">
+            <input type="radio" id="no-rate" class="input-no-rate" name="review[rating]" value="1" checked
+              aria-label="No rating." />
+            <input type="radio" id="first-rate1" name="review[rating]" value="1" />
+            <label for="first-rate1" title="Terrible">1 star</label>
+            <input type="radio" id="first-rate2" name="review[rating]" value="2" />
+            <label for="first-rate2" title="Not good">2 stars</label>
+            <input type="radio" id="first-rate3" name="review[rating]" value="3" />
+            <label for="first-rate3" title="Average">3 stars</label>
+            <input type="radio" id="first-rate4" name="review[rating]" value="4" />
+            <label for="first-rate4" title="Very good">4 stars</label>
+            <input type="radio" id="first-rate5" name="review[rating]" value="5" />
+            <label for="first-rate5" title="Amazing">5 stars</label>
+          </fieldset>
+        </div>
+        <div class="mb-3">
+          <label for="comment" class="form-label">Comments</label>
+          <textarea
+            name="review[comment]"
+            id="comment"
+            rows="4"
+            cols="30"
+            class="form-control"
+            placeholder="Share your experience with this hotel..."
+            required
+          ></textarea>
+          <div class="valid-feedback">Looks good!</div>
+          <div class="invalid-feedback">Please add some comments for your review</div>
+        </div>
+        <button class="btn btn-outline-dark">Submit Review</button>
+      </form>
+      <% } %>
+
+      <% if(listing.reviews.length > 0){ %>
+      <h2 class="h5 mb-3">All Reviews (<%= listing.reviews.length %>)</h2>
+      <div class="row g-3 mb-4">
+        <% for(let review of listing.reviews){ %>
+        <div class="col-md-6">
+          <div class="card review-card h-100">
+            <div class="card-body review-card-body">
+              <p class="fw-semibold mb-1">@<%= review.author ? review.author.username : "Guest" %></p>
+              <p class="starability-result card-text mb-2" data-rating="<%= review.rating %>"></p>
+              <p class="card-text mb-2"><%= review.comment %></p>
+              <% if(currUser && review.author && review.author._id.equals(currUser._id)) { %>
+              <form class="mt-2 mb-0" action="/listings/<%=listing.id%>/reviews/<%=review.id%>?_method=DELETE" method="post">
+                <button class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+        <% } %>
+      </div>
+      <% } %>
+    </div>
+
+    <div class="col-lg-12 mt-3">
+      <h2 class="h4 mb-3">Where you'll be</h2>
+      <div id="map"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function initBookingCalculator() {
+    const form = document.getElementById("bookingForm");
+    if (!form) return;
+
+    const pricePerNight = Number(form.dataset.price) || 0;
+    const checkInInput = document.getElementById("bookingCheckIn");
+    const checkOutInput = document.getElementById("bookingCheckOut");
+    const nightsLabel = document.getElementById("bookingNightsLabel");
+    const baseTotalEl = document.getElementById("bookingBaseTotal");
+    const taxTotalEl = document.getElementById("bookingTaxTotal");
+    const grandTotalEl = document.getElementById("bookingGrandTotal");
+    const submitBtn = document.getElementById("bookingSubmitBtn");
+
+    function formatInr(amount) {
+      return "\u20B9" + amount.toLocaleString("en-IN");
+    }
+
+    function updateSummary() {
+      const checkIn = new Date(checkInInput.value);
+      const nextDay = new Date(checkIn.getTime() + 86400000);
+      if (!Number.isNaN(nextDay.getTime())) {
+        const minCheckOut = nextDay.toISOString().split("T")[0];
+        checkOutInput.min = minCheckOut;
+        if (checkOutInput.value && checkOutInput.value <= checkInInput.value) {
+          checkOutInput.value = minCheckOut;
+        }
+      }
+
+      const checkOut = new Date(checkOutInput.value);
+      const diffDays = Math.round((checkOut - checkIn) / 86400000);
+      const valid = !Number.isNaN(diffDays) && diffDays >= 1;
+      const nights = valid ? diffDays : 1;
+
+      const base = nights * pricePerNight;
+      const tax = Math.round(base * 0.18);
+      const total = base + tax;
+
+      nightsLabel.textContent =
+        formatInr(pricePerNight) + " \u00D7 " + nights + (nights === 1 ? " night" : " nights");
+      baseTotalEl.textContent = formatInr(base);
+      taxTotalEl.textContent = formatInr(tax);
+      grandTotalEl.textContent = formatInr(total);
+
+      if (submitBtn) {
+        submitBtn.disabled = !valid;
+      }
+    }
+
+    checkInInput.addEventListener("change", updateSummary);
+    checkOutInput.addEventListener("change", updateSummary);
+    updateSummary();
+  })();
+
+  (function initDetailMoreMenu() {
+    const moreBtn = document.getElementById("detailMoreBtn");
+    const menu = document.getElementById("detailMoreMenu");
+    const saveBtn = document.getElementById("detailSaveBtn");
+    const saveLabel = document.getElementById("detailSaveLabel");
+    const shareBtn = document.getElementById("detailShareBtn");
+    const toast = document.getElementById("detailToast");
+    if (!moreBtn || !menu) return;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.hidden = true;
+      }, 2400);
+    }
+
+    function setOpen(open) {
+      menu.hidden = !open;
+      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setOpen(menu.hidden);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!menu.hidden && !menu.contains(e.target) && e.target !== moreBtn) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) setOpen(false);
+    });
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", async () => {
+        const id = saveBtn.dataset.listingId;
+        try {
+          const res = await fetch("/saved/" + id, {
+            method: "POST",
+            headers: { Accept: "application/json" },
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            const isSaved = Boolean(data.saved);
+            saveBtn.dataset.saved = isSaved ? "true" : "false";
+            saveBtn.classList.toggle("is-saved", isSaved);
+            const icon = saveBtn.querySelector("i");
+            if (icon) {
+              icon.className = (isSaved ? "fa-solid" : "fa-regular") + " fa-heart";
+            }
+            if (saveLabel) saveLabel.textContent = isSaved ? "Saved" : "Save";
+            showToast(isSaved ? "Saved to your list" : "Removed from saved");
+          }
+        } catch (err) {
+          showToast("Could not update saved list");
+        }
+        setOpen(false);
+      });
+    }
+
+    if (shareBtn) {
+      shareBtn.addEventListener("click", async () => {
+        const shareData = {
+          title: shareBtn.dataset.title || "WanderLust Stay",
+          text: "Check out " + (shareBtn.dataset.title || "this stay") + " in " + (shareBtn.dataset.location || ""),
+          url: window.location.href,
+        };
+        setOpen(false);
+        try {
+          if (navigator.share) {
+            await navigator.share(shareData);
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(window.location.href);
+            showToast("Link copied to clipboard");
+          } else {
+            showToast("Share link: " + window.location.href);
+          }
+        } catch (err) {
+          if (err && err.name !== "AbortError") {
+            showToast("Could not share link");
+          }
+        }
+      });
+    }
+  })();
+</script>
+<script src="/js/map.js"></script>

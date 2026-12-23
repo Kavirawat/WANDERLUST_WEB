@@ -1,0 +1,323 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const isLoggedIn = Boolean(userProfile);
+  const displayName = isLoggedIn
+    ? (userProfile.fullName || userProfile.username)
+    : "WanderLust Guest";
+  const subText = isLoggedIn
+    ? (userProfile.email || "@" + userProfile.username)
+    : "";
+  const avatarUrl =
+    isLoggedIn && userProfile.avatar && userProfile.avatar.url
+      ? userProfile.avatar.url
+      : "";
+  const initialLetter = displayName.charAt(0).toUpperCase();
+%>
+
+<div class="account-page mt-3 mb-5">
+  <!-- Top Profile Card: Left = Profile Photo + Name, Right = Edit icon button -->
+  <section class="account-profile-card" aria-label="Profile overview">
+    <div class="account-profile-left">
+      <div class="account-avatar">
+        <% if (avatarUrl) { %>
+        <img src="<%= avatarUrl %>" alt="<%= displayName %>" />
+        <% } else { %>
+        <span><%= initialLetter %></span>
+        <% } %>
+      </div>
+      <div class="account-identity">
+        <h1 class="account-name"><%= displayName %></h1>
+        <% if (subText) { %>
+        <p class="account-subtext"><%= subText %></p>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (isLoggedIn) { %>
+    <button
+      type="button"
+      class="account-edit-btn"
+      id="openEditProfileBtn"
+      aria-label="Edit profile"
+      aria-haspopup="dialog"
+      aria-controls="editProfileDialog"
+    >
+      <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+    </button>
+    <% } else { %>
+    <a href="/login" class="account-edit-btn" aria-label="Edit profile">
+      <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+    </a>
+    <% } %>
+  </section>
+
+  <!-- Middle Options List -->
+  <nav class="account-options-card" aria-label="Account options">
+    <a href="/notifications" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-bell" aria-hidden="true"></i>
+        <span>Notifications</span>
+      </span>
+      <span class="account-option-right">
+        <% if (typeof unreadNotifications !== "undefined" && unreadNotifications > 0) { %>
+        <span class="account-badge"><%= unreadNotifications %></span>
+        <% } %>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+
+    <a href="/bookings" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+        <span>My Bookings</span>
+      </span>
+      <span class="account-option-right">
+        <% if (isLoggedIn && bookingCount > 0) { %>
+        <span class="account-badge"><%= bookingCount %></span>
+        <% } %>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+
+    <% if (isLoggedIn && (listingCount > 0 || (typeof receivedBookingCount !== "undefined" && receivedBookingCount > 0))) { %>
+    <a href="/bookings?view=host" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-solid fa-bell-concierge" aria-hidden="true"></i>
+        <span>Your Hotel Bookings</span>
+      </span>
+      <span class="account-option-right">
+        <% if (typeof receivedBookingCount !== "undefined" && receivedBookingCount > 0) { %>
+        <span class="account-badge"><%= receivedBookingCount %></span>
+        <% } %>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+    <% } %>
+
+    <a href="/listings/new" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-square-plus" aria-hidden="true"></i>
+        <span>Add New Hotel</span>
+      </span>
+      <span class="account-option-right">
+        <% if (isLoggedIn && listingCount > 0) { %>
+        <span class="account-badge"><%= listingCount %></span>
+        <% } %>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+
+    <a href="/listings" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-compass" aria-hidden="true"></i>
+        <span>Explore Stays</span>
+      </span>
+      <span class="account-option-right">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+
+    <a href="/saved" class="account-option-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+        <span>Saved Stays</span>
+      </span>
+      <span class="account-option-right">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </a>
+
+    <button
+      type="button"
+      class="account-option-row account-option-btn"
+      id="openSettingsBtn"
+      aria-haspopup="dialog"
+      aria-controls="accountSettingsDialog"
+    >
+      <span class="account-option-left">
+        <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        <span>Settings</span>
+      </span>
+      <span class="account-option-right">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </span>
+    </button>
+  </nav>
+
+  <!-- Bottom Logout / Auth Action -->
+  <div class="account-bottom-action">
+    <% if (isLoggedIn) { %>
+    <a href="/logout" class="account-logout-btn">
+      <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+      <span>Log Out</span>
+    </a>
+    <% } else { %>
+    <div class="account-guest-actions">
+      <a href="/login" class="account-primary-btn">Log In</a>
+      <a href="/signup" class="account-secondary-btn">Sign Up</a>
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<!-- Settings Dialog (Theme + Reset Password) -->
+<dialog id="accountSettingsDialog" class="mobile-filter-dialog" aria-labelledby="settingsDialogTitle">
+  <div class="mobile-filter-header">
+    <h2 id="settingsDialogTitle" class="h5 fw-bold mb-0">Settings</h2>
+    <button type="button" class="mobile-filter-close" id="closeSettingsBtn" aria-label="Close settings">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="settings-list">
+    <div class="settings-row">
+      <span class="account-option-left">
+        <i class="fa-regular fa-moon" id="themeSettingIcon" aria-hidden="true"></i>
+        <span>
+          <strong class="d-block settings-row-title">Dark Theme</strong>
+          <small class="text-muted" id="themeSettingStatus">Light mode active</small>
+        </span>
+      </span>
+      <div class="form-check form-switch mb-0">
+        <input
+          class="form-check-input settings-theme-switch"
+          type="checkbox"
+          role="switch"
+          id="themeToggleSwitch"
+          aria-label="Toggle dark theme"
+        />
+      </div>
+    </div>
+
+    <a href="/forgot" class="settings-row settings-row-link">
+      <span class="account-option-left">
+        <i class="fa-solid fa-key" aria-hidden="true"></i>
+        <span>
+          <strong class="d-block settings-row-title">Reset Password</strong>
+          <small class="text-muted">Receive a password reset link by email</small>
+        </span>
+      </span>
+      <i class="fa-solid fa-chevron-right text-muted" aria-hidden="true"></i>
+    </a>
+  </div>
+</dialog>
+
+<script>
+  (function initAccountSettings() {
+    const openBtn = document.getElementById("openSettingsBtn");
+    const dialog = document.getElementById("accountSettingsDialog");
+    const closeBtn = document.getElementById("closeSettingsBtn");
+    const themeSwitch = document.getElementById("themeToggleSwitch");
+    const themeStatus = document.getElementById("themeSettingStatus");
+    const themeIcon = document.getElementById("themeSettingIcon");
+    if (!openBtn || !dialog) return;
+
+    function syncThemeUI() {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (themeSwitch) themeSwitch.checked = isDark;
+      if (themeStatus) themeStatus.textContent = isDark ? "Dark mode active" : "Light mode active";
+      if (themeIcon) themeIcon.className = isDark ? "fa-solid fa-moon" : "fa-regular fa-sun";
+    }
+
+    syncThemeUI();
+
+    if (themeSwitch) {
+      themeSwitch.addEventListener("change", () => {
+        const next = themeSwitch.checked ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", next);
+        try {
+          localStorage.setItem("wl-theme", next);
+        } catch (e) {}
+        syncThemeUI();
+      });
+    }
+
+    openBtn.addEventListener("click", () => {
+      syncThemeUI();
+      if (!dialog.open) dialog.showModal();
+    });
+
+    if (closeBtn) closeBtn.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  })();
+</script>
+
+<% if (isLoggedIn) { %>
+<dialog id="editProfileDialog" class="mobile-filter-dialog" aria-labelledby="editProfileTitle">
+  <div class="mobile-filter-header">
+    <h2 id="editProfileTitle" class="h5 fw-bold mb-0">Edit Profile</h2>
+    <button type="button" class="mobile-filter-close" id="closeEditProfileBtn" aria-label="Close edit profile">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form action="/account" method="POST" enctype="multipart/form-data">
+    <div class="mb-3">
+      <label for="profileAvatar" class="mobile-filter-label">Profile Photo</label>
+      <input type="file" id="profileAvatar" name="avatar" accept="image/*" class="form-control mobile-filter-input" />
+    </div>
+
+    <div class="mb-3">
+      <label for="profileFullName" class="mobile-filter-label">Full Name</label>
+      <input
+        type="text"
+        id="profileFullName"
+        name="fullName"
+        class="form-control mobile-filter-input"
+        value="<%= userProfile.fullName || '' %>"
+        placeholder="Enter your name"
+      />
+    </div>
+
+    <div class="mb-3">
+      <label for="profileEmail" class="mobile-filter-label">Email</label>
+      <input
+        type="email"
+        id="profileEmail"
+        name="email"
+        class="form-control mobile-filter-input"
+        value="<%= userProfile.email || '' %>"
+        required
+      />
+    </div>
+
+    <div class="mb-4">
+      <label for="profilePhone" class="mobile-filter-label">Phone</label>
+      <input
+        type="tel"
+        id="profilePhone"
+        name="phone"
+        class="form-control mobile-filter-input"
+        value="<%= userProfile.phone || '' %>"
+        placeholder="+91 98765 43210"
+      />
+    </div>
+
+    <div class="mobile-filter-actions">
+      <button type="button" class="btn btn-outline-dark mobile-filter-reset" id="cancelEditProfileBtn">Cancel</button>
+      <button type="submit" class="btn mobile-filter-apply">Save Changes</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  (function initEditProfileDialog() {
+    const openBtn = document.getElementById("openEditProfileBtn");
+    const dialog = document.getElementById("editProfileDialog");
+    const closeBtn = document.getElementById("closeEditProfileBtn");
+    const cancelBtn = document.getElementById("cancelEditProfileBtn");
+    if (!openBtn || !dialog) return;
+
+    openBtn.addEventListener("click", () => {
+      if (!dialog.open) dialog.showModal();
+    });
+    if (closeBtn) closeBtn.addEventListener("click", () => dialog.close());
+    if (cancelBtn) cancelBtn.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  })();
+</script>
+<% } %>

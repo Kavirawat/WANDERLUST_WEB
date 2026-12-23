@@ -1,0 +1,280 @@
+<nav class="navbar navbar-expand-md bg-body-light border-bottom sticky-top desktop-navbar">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/listings" aria-label="WanderLust Home">
+      <i class="fa-regular fa-compass" aria-hidden="true"></i>
+    </a>
+
+    <!-- Desktop navigation (unchanged on >= 768px) -->
+    <div class="collapse navbar-collapse" id="navbarNavAltMarkup">
+      <div class="navbar-nav">
+        <a class="nav-link" href="/listings"> Explore </a>
+      </div>
+
+      <div class="navbar-nav ms-auto">
+        <form class="d-flex" role="search" action="/search" method="GET">
+          <input
+            class="form-control me-2 search-inp"
+            type="search"
+            name="q"
+            placeholder="Search stays, cities..."
+            aria-label="Search stays or cities"
+          />
+          <button class="btn btn-search" type="submit">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Search
+          </button>
+        </form>
+      </div>
+
+      <% const bellCount = typeof unreadNotifications !== "undefined" ? Number(unreadNotifications) : 0; %>
+      <div class="navbar-nav ms-auto align-items-center gap-2 desktop-right-actions">
+        <a href="/notifications" class="desktop-bell-btn" aria-label="Notifications<%= bellCount > 0 ? ' (' + bellCount + ' unread)' : '' %>" title="Notifications">
+          <i class="fa-regular fa-bell" aria-hidden="true"></i>
+          <% if (bellCount > 0) { %>
+          <span class="bell-unread-badge"><%= bellCount > 9 ? "9+" : bellCount %></span>
+          <% } %>
+        </a>
+
+        <div class="desktop-profile-wrap">
+          <button
+            type="button"
+            class="desktop-profile-btn"
+            id="desktopProfileBtn"
+            aria-label="Profile menu"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="desktopProfileMenu"
+          >
+            <span class="desktop-profile-avatar">
+              <% if (currUser && currUser.avatar && currUser.avatar.url) { %>
+              <img src="<%= currUser.avatar.url %>" alt="<%= currUser.username %>" class="desktop-profile-avatar-img" />
+              <% } else if (currUser && currUser.username) { %>
+              <span class="desktop-profile-initial"><%= currUser.username.charAt(0).toUpperCase() %></span>
+              <% } else { %>
+              <i class="fa-regular fa-user" aria-hidden="true"></i>
+              <% } %>
+            </span>
+            <span class="desktop-profile-label">Profile</span>
+          </button>
+
+          <div class="desktop-profile-menu" id="desktopProfileMenu" role="menu" hidden>
+            <% if (currUser) { %>
+            <div class="desktop-profile-summary">
+              <p class="desktop-profile-name mb-0"><%= currUser.fullName || currUser.username %></p>
+              <p class="desktop-profile-sub mb-0"><%= currUser.email || "@" + currUser.username %></p>
+            </div>
+            <div class="desktop-profile-divider" role="separator"></div>
+            <a href="/account" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-user" aria-hidden="true"></i>
+              <span>Account</span>
+            </a>
+            <a href="/listings/new" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-square-plus" aria-hidden="true"></i>
+              <span>Add Hotel</span>
+            </a>
+            <a href="/bookings" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+              <span>My Bookings</span>
+            </a>
+            <a href="/bookings?view=host" class="desktop-profile-item" role="menuitem">
+              <i class="fa-solid fa-bell-concierge" aria-hidden="true"></i>
+              <span>Your Hotel Bookings</span>
+            </a>
+            <a href="/saved" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-heart" aria-hidden="true"></i>
+              <span>Saved Stays</span>
+            </a>
+            <div class="desktop-profile-divider" role="separator"></div>
+            <a href="/logout" class="desktop-profile-item desktop-profile-item--danger" role="menuitem">
+              <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+              <span>Log Out</span>
+            </a>
+            <% } else { %>
+            <a href="/login" class="desktop-profile-item fw-semibold" role="menuitem">
+              <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+              <span>Log In</span>
+            </a>
+            <a href="/signup" class="desktop-profile-item" role="menuitem">
+              <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+              <span>Sign Up</span>
+            </a>
+            <div class="desktop-profile-divider" role="separator"></div>
+            <a href="/listings/new" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-square-plus" aria-hidden="true"></i>
+              <span>Add Hotel</span>
+            </a>
+            <a href="/bookings" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+              <span>Bookings</span>
+            </a>
+            <a href="/saved" class="desktop-profile-item" role="menuitem">
+              <i class="fa-regular fa-heart" aria-hidden="true"></i>
+              <span>Saved Stays</span>
+            </a>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<script>
+  (function () {
+    function initDesktopProfileMenu() {
+      const btn = document.getElementById("desktopProfileBtn");
+      const menu = document.getElementById("desktopProfileMenu");
+      if (!btn || !menu || btn.dataset.bound === "1") return;
+      btn.dataset.bound = "1";
+
+      function setOpen(open) {
+        menu.hidden = !open;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setOpen(menu.hidden);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !menu.hidden) {
+          setOpen(false);
+          btn.focus();
+        }
+      });
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initDesktopProfileMenu);
+    } else {
+      initDesktopProfileMenu();
+    }
+  })();
+</script>
+
+<% const showMobileHomeHeader = typeof currentPath === "undefined" || currentPath === "/listings" || currentPath === "/"; %>
+<% if (showMobileHomeHeader) { %>
+<!-- Mobile-only Greeting Header + Pill Search Bar (Home page only) -->
+<header class="mobile-app-shell-header">
+  <div class="mobile-top-dark-bar">
+    <a href="/listings" class="mobile-user-greet">
+      <span class="mobile-avatar-circle" aria-hidden="true">
+        <% if (currUser && currUser.username) { %>
+        <%= currUser.username.charAt(0).toUpperCase() %>
+        <% } else { %>
+        <i class="fa-regular fa-compass"></i>
+        <% } %>
+      </span>
+      <span class="mobile-greet-copy">
+        <span class="mobile-greet-sub">Welcome back</span>
+        <span class="mobile-greet-name"><%= currUser ? currUser.username : "WanderLust Guest" %></span>
+      </span>
+    </a>
+
+    <a href="/notifications" class="mobile-bell-btn" aria-label="Notifications<%= bellCount > 0 ? ' (' + bellCount + ' unread)' : '' %>">
+      <i class="fa-regular fa-bell" aria-hidden="true"></i>
+      <% if (bellCount > 0) { %>
+      <span class="bell-unread-badge"><%= bellCount > 9 ? "9+" : bellCount %></span>
+      <% } %>
+    </a>
+  </div>
+</header>
+
+<dialog id="mobileFilterDialog" class="mobile-filter-dialog" aria-labelledby="mobileFilterTitle">
+  <div class="mobile-filter-header">
+    <h2 id="mobileFilterTitle" class="h5 fw-bold mb-0">Filter Stays</h2>
+    <button type="button" class="mobile-filter-close" id="mobileFilterClose" aria-label="Close filters">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form action="/listings" method="GET" class="mobile-filter-form">
+    <div class="mb-3">
+      <label for="mobileFilterCity" class="mobile-filter-label">City / Location</label>
+      <input
+        type="text"
+        id="mobileFilterCity"
+        name="city"
+        class="form-control mobile-filter-input"
+        placeholder="e.g. Jaipur, Malibu, Goa"
+      />
+    </div>
+
+    <div class="mb-3">
+      <label for="mobileFilterCategory" class="mobile-filter-label">Hotel Type</label>
+      <select id="mobileFilterCategory" name="category" class="form-select mobile-filter-input">
+        <option value="">All Hotel Types</option>
+        <option value="Trending">Trending</option>
+        <option value="Rooms">Rooms</option>
+        <option value="IconicCities">Iconic Cities</option>
+        <option value="Mountains">Mountains</option>
+        <option value="Castles">Castles</option>
+        <option value="AmazingPools">Amazing Pools</option>
+        <option value="Camping">Camping</option>
+        <option value="Farms">Farms</option>
+        <option value="Arctic">Arctic</option>
+        <option value="Domes">Domes</option>
+        <option value="boats">Boats</option>
+      </select>
+    </div>
+
+    <div class="mb-4">
+      <label for="mobileFilterBudget" class="mobile-filter-label">Budget (per night)</label>
+      <select id="mobileFilterBudget" name="budget" class="form-select mobile-filter-input">
+        <option value="">Any Budget</option>
+        <option value="0-1500">Under &#8377;1,500</option>
+        <option value="1500-3000">&#8377;1,500 &ndash; &#8377;3,000</option>
+        <option value="3000-6000">&#8377;3,000 &ndash; &#8377;6,000</option>
+        <option value="6000-">&#8377;6,000+</option>
+      </select>
+    </div>
+
+    <div class="mobile-filter-actions">
+      <a href="/listings" class="btn btn-outline-dark mobile-filter-reset">Reset</a>
+      <button type="submit" class="btn mobile-filter-apply">Apply Filters</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  (function () {
+    function initMobileFilterDialog() {
+      const trigger = document.getElementById("mobileFilterTrigger");
+      const dialog = document.getElementById("mobileFilterDialog");
+      const closeBtn = document.getElementById("mobileFilterClose");
+      if (!trigger || !dialog || trigger.dataset.bound === "1") return;
+      trigger.dataset.bound = "1";
+
+      const params = new URLSearchParams(window.location.search);
+      const cityInput = document.getElementById("mobileFilterCity");
+      const catSelect = document.getElementById("mobileFilterCategory");
+      const budgetSelect = document.getElementById("mobileFilterBudget");
+      if (cityInput && params.get("city")) cityInput.value = params.get("city");
+      if (catSelect && params.get("category")) catSelect.value = params.get("category");
+      if (budgetSelect && params.get("budget")) budgetSelect.value = params.get("budget");
+
+      trigger.addEventListener("click", () => {
+        if (!dialog.open) dialog.showModal();
+      });
+
+      if (closeBtn) {
+        closeBtn.addEventListener("click", () => dialog.close());
+      }
+
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initMobileFilterDialog);
+    } else {
+      setTimeout(initMobileFilterDialog, 0);
+    }
+  })();
+</script>
+<% } %>

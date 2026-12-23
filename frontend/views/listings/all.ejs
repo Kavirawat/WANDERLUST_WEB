@@ -1,0 +1,121 @@
+<% layout("/layouts/boilerplate") %>
+<%
+  const savedList = typeof savedIds !== "undefined" && Array.isArray(savedIds) ? savedIds : [];
+  const currentSort = typeof activeSort !== "undefined" ? activeSort : "";
+%>
+
+<div class="all-stays-page mt-3 mb-5">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <a href="/listings" class="all-stays-back" aria-label="Back to Home">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      </a>
+      <h1 class="h4 fw-bold mb-0">All Stays</h1>
+    </div>
+
+    <form action="/listings/all" method="GET" class="d-flex align-items-center">
+      <select
+        name="sort"
+        class="form-select form-select-sm all-stays-sort"
+        aria-label="Sort stays"
+        onchange="this.form.submit()"
+      >
+        <option value="" <%= !currentSort ? "selected" : "" %>>Featured</option>
+        <option value="price_asc" <%= currentSort === "price_asc" ? "selected" : "" %>>Price: Low to High</option>
+        <option value="price_desc" <%= currentSort === "price_desc" ? "selected" : "" %>>Price: High to Low</option>
+      </select>
+    </form>
+  </div>
+
+  <% if (allListings.length === 0) { %>
+  <div class="listings-empty-state">
+    <i class="fa-regular fa-compass" aria-hidden="true"></i>
+    <p class="listings-empty-title">No hotels available yet</p>
+    <p class="listings-empty-text">Add a new hotel to get started.</p>
+    <a href="/listings/new" class="btn btn-dark edit-btn">Add Hotel</a>
+  </div>
+  <% } else { %>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    <% for (let listing of allListings) { %>
+    <%
+      const rawImg = listing.image && listing.image.url ? listing.image.url : "";
+      const cardImg = typeof hdImageUrl === "function"
+        ? hdImageUrl(rawImg, 1200)
+        : (rawImg || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1200&q=90");
+      const cardSaved = savedList.includes(String(listing.id));
+    %>
+    <a class="listing-link" href="/listings/<%= listing.id %>">
+      <div class="card col listings-card">
+        <div class="listing-img-frame">
+          <img
+            src="<%= cardImg %>"
+            class="card-img-top"
+            alt="<%= listing.title %>"
+            loading="lazy"
+            decoding="async"
+          />
+          <button
+            type="button"
+            class="mobile-card-heart <%= cardSaved ? 'is-saved' : '' %>"
+            data-save-id="<%= listing.id %>"
+            aria-label="<%= cardSaved ? 'Remove from saved' : 'Save stay' %>"
+          >
+            <i class="<%= cardSaved ? 'fa-solid' : 'fa-regular' %> fa-heart" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="mobile-card-meta-top">
+            <b class="listing-card-title"><%= listing.title %></b>
+            <span class="mobile-card-rating">
+              <i class="fa-solid fa-star" aria-hidden="true"></i> 4.9
+            </span>
+          </div>
+          <p class="mobile-card-loc">
+            <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+            <span><%= listing.location %><% if (listing.country) { %>, <%= listing.country %><% } %></span>
+          </p>
+          <div class="listing-card-price-row">
+            <p class="card-text mb-0">
+              <span class="desktop-card-title"><b><%= listing.title %></b><br /></span>
+              <strong class="listing-price-strong">&#8377;<span class="price"><%= listing.price ? listing.price.toLocaleString("en-IN") : 'Price not available' %></span></strong>
+              <span class="listing-night-label">/night</span>
+            </p>
+            <span class="mobile-card-plus" aria-hidden="true">
+              <i class="fa-solid fa-plus"></i>
+            </span>
+          </div>
+        </div>
+      </div>
+    </a>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+
+<script>
+  (function initAllStaysSave() {
+    document.querySelectorAll(".mobile-card-heart[data-save-id]").forEach((btn) => {
+      btn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = btn.dataset.saveId;
+        try {
+          const res = await fetch("/saved/" + id, {
+            method: "POST",
+            headers: { Accept: "application/json" },
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            const isSaved = Boolean(data.saved);
+            btn.classList.toggle("is-saved", isSaved);
+            btn.setAttribute("aria-label", isSaved ? "Remove from saved" : "Save stay");
+            const icon = btn.querySelector("i");
+            if (icon) icon.className = (isSaved ? "fa-solid" : "fa-regular") + " fa-heart";
+          }
+        } catch (err) {
+          // ignore
+        }
+      });
+    });
+  })();
+</script>

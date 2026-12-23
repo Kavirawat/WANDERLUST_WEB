@@ -1,44 +1,12 @@
 {
-  "engines": {
-    "node": "22.18.0"
-  },
-  "name": "majorproject",
+  "name": "wanderlust-web",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "WanderLust full-stack web application split into frontend and backend folders",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon app.js"
-  },
-  "author": "kavi rawat",
-  "license": "ISC",
-  "dependencies": {
-    "@mapbox/mapbox-gl-draw": "^1.5.1",
-    "@maptiler/client": "^2.6.0",
-    "@maptiler/geocoding-control": "^2.1.7",
-    "@maptiler/sdk": "^3.9.0",
-    "bcryptjs": "^3.0.3",
-    "cloudinary": "^1.41.3",
-    "connect-flash": "^0.1.1",
-    "connect-mongo": "^5.1.0",
-    "cookie-parser": "^1.4.7",
-    "crypto": "^1.0.1",
-    "dotenv": "^17.2.3",
-    "ejs": "^3.1.10",
-    "ejs-mate": "^4.0.0",
-    "express": "^5.1.0",
-    "express-session": "^1.18.2",
-    "expresss": "^0.0.0",
-    "joi": "^18.0.1",
-    "method-override": "^3.0.0",
-    "mongoose": "^8.18.0",
-    "multer": "^2.0.2",
-    "multer-storage-cloudinary": "^4.0.0",
-    "nodemailer": "^7.0.11",
-    "passport": "^0.7.0",
-    "passport-local": "^1.0.0",
-    "passport-local-mongoose": "^8.0.0",
-    "react-native-validator-form": "^1.0.0",
-    "sib-api-v3-sdk": "^8.5.0"
+    "start": "npm --prefix backend start",
+    "dev": "npm --prefix backend run dev",
+    "seed": "npm --prefix backend run seed",
+    "install:backend": "npm --prefix backend install"
   }
 }
