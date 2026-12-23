@@ -5,7 +5,7 @@
   "description": "Standalone WanderLust Frontend server (EJS + static assets)",
   "main": "server.js",
   "engines": {
-    "node": "22.18.0"
+    "node": "22.x"
   },
   "scripts": {
     "start": "node server.js",

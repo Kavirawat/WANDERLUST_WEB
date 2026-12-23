@@ -7,6 +7,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 const express = require("express");
+require("ejs");
 const ejsMate = require("ejs-mate");
 
 const app = express();
@@ -256,8 +257,12 @@ app.use((req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(
-    `WanderLust Frontend listening on http://0.0.0.0:${PORT} (Backend: ${BACKEND_URL})`
-  );
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(
+      `WanderLust Frontend listening on http://0.0.0.0:${PORT} (Backend: ${BACKEND_URL})`
+    );
+  });
+}
+
+module.exports = app;

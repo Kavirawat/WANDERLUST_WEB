@@ -42,14 +42,14 @@
   <% if (activeList.length === 0) { %>
   <div class="listings-empty-state">
     <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-    <p class="listings-empty-title">
+    <p class="listings-empty-title mb-3">
       <%= currentView === "host" ? "No guest bookings yet" : "No bookings yet" %>
     </p>
+    <% if (currentView === "host") { %>
     <p class="listings-empty-text">
-      <%= currentView === "host"
-        ? "When another user books one of your hotels, their reservation will appear right here."
-        : "Pick a stay and select your check-in and check-out dates to reserve a room." %>
+      When another user books one of your hotels, their reservation will appear right here.
     </p>
+    <% } %>
     <a href="/listings" class="btn btn-dark edit-btn">Explore stays</a>
   </div>
   <% } else { %>

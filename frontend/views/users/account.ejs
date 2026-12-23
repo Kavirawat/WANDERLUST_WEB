@@ -3,7 +3,7 @@
   const isLoggedIn = Boolean(userProfile);
   const displayName = isLoggedIn
     ? (userProfile.fullName || userProfile.username)
-    : "WanderLust Guest";
+    : "Guest";
   const subText = isLoggedIn
     ? (userProfile.email || "@" + userProfile.username)
     : "";
