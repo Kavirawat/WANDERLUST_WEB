@@ -13,17 +13,28 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ASSET_VERSION = Date.now();
 const VIEW_PAYLOAD_CONTENT_TYPE = "application/vnd.wanderlust-view+json";
-const BACKEND_URL = (
-  process.env.BACKEND_URL || "https://wanderlust-backend-coim.onrender.com"
-).replace(/\/+$/, "");
+const DEFAULT_BACKEND_URL = "https://wanderlust-backend-coim.onrender.com";
 
-let parsedBackend;
-try {
-  parsedBackend = new URL(BACKEND_URL);
-} catch (err) {
-  console.error("Invalid BACKEND_URL:", BACKEND_URL);
-  process.exit(1);
+function normalizeBackendUrl(raw) {
+  let val = String(raw || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\/+$/, "");
+  if (!val) return DEFAULT_BACKEND_URL;
+  if (!/^https?:\/\//i.test(val)) {
+    val = "https://" + val;
+  }
+  try {
+    new URL(val);
+    return val;
+  } catch {
+    console.warn("Invalid BACKEND_URL provided, falling back to default:", raw);
+    return DEFAULT_BACKEND_URL;
+  }
 }
+
+const BACKEND_URL = normalizeBackendUrl(process.env.BACKEND_URL);
+const parsedBackend = new URL(BACKEND_URL);
 
 app.set("trust proxy", 1);
 app.set("view engine", "ejs");
@@ -78,7 +89,11 @@ function normalizeSetCookies(rawCookies, isHttpsRequest) {
   });
 }
 
-// Health check for Render
+// Fast liveness checks for Render (never block startup on backend cold start)
+app.head("/", (req, res) => {
+  res.sendStatus(200);
+});
+
 app.get("/health", (req, res) => {
   res.status(200).json({
     ok: true,
@@ -241,8 +256,8 @@ app.use((req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(
-    `WanderLust Frontend listening on http://localhost:${PORT} (Backend: ${BACKEND_URL})`
+    `WanderLust Frontend listening on http://0.0.0.0:${PORT} (Backend: ${BACKEND_URL})`
   );
 });
