@@ -21,7 +21,7 @@
   const isListingSaved = savedList.includes(String(listing.id));
 %>
 <script>
-  const mapToken = "<%= process.env.MAP_TOKEN %>";
+  const mapToken = "<%= typeof mapToken !== 'undefined' && mapToken ? mapToken : (process.env.MAP_TOKEN || '') %>";
   const coordinates = <%- JSON.stringify(listing.geometry && listing.geometry.coordinates ? listing.geometry.coordinates : []) %>;
 </script>
 
@@ -138,7 +138,7 @@
         </div>
       </div>
 
-      <% if(currUser && listing.owner && listing.owner._id.equals(currUser._id)) { %>
+      <% if(currUser && listing.owner && String(listing.owner._id) === String(currUser._id)) { %>
       <% const hostBookings = typeof ownerBookings !== "undefined" && Array.isArray(ownerBookings) ? ownerBookings : []; %>
       <div class="d-flex flex-wrap gap-2 mt-2 mb-4">
         <a href="/listings/<%= listing.id %>/edit" class="btn btn-dark edit-btn px-4">Edit</a>
@@ -348,7 +348,7 @@
               <p class="fw-semibold mb-1">@<%= review.author ? review.author.username : "Guest" %></p>
               <p class="starability-result card-text mb-2" data-rating="<%= review.rating %>"></p>
               <p class="card-text mb-2"><%= review.comment %></p>
-              <% if(currUser && review.author && review.author._id.equals(currUser._id)) { %>
+              <% if(currUser && review.author && String(review.author._id) === String(currUser._id)) { %>
               <form class="mt-2 mb-0" action="/listings/<%=listing.id%>/reviews/<%=review.id%>?_method=DELETE" method="post">
                 <button class="btn btn-sm btn-outline-danger">Delete</button>
               </form>

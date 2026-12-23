@@ -1,0 +1,21 @@
+{
+  "name": "wanderlust-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone WanderLust Frontend server (EJS + static assets)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.10",
+    "ejs-mate": "^4.0.0",
+    "express": "^5.1.0",
+    "wanderlust-web": "file:.."
+  }
+}

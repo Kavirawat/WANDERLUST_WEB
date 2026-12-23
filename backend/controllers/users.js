@@ -224,7 +224,10 @@ module.exports.sendResetMail = async (req, res) => {
     user.resetPasswordExpires = Date.now() + 3600000;
     await user.save();
 
-    const resetURL = `${req.protocol}://${req.get("host")}/reset/${token}`;
+    const publicOrigin = (
+      process.env.FRONTEND_URL || `${req.protocol}://${req.get("host")}`
+    ).replace(/\/+$/, "");
+    const resetURL = `${publicOrigin}/reset/${token}`;
 
     const SibApiV3Sdk = require("sib-api-v3-sdk");
     let defaultClient = SibApiV3Sdk.ApiClient.instance;

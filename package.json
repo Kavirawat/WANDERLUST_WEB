@@ -2,11 +2,16 @@
   "name": "wanderlust-web",
   "version": "1.0.0",
   "private": true,
-  "description": "WanderLust full-stack web application split into frontend and backend folders",
+  "description": "WanderLust full-stack web application with independently deployable backend and frontend services",
   "scripts": {
     "start": "npm --prefix backend start",
-    "dev": "npm --prefix backend run dev",
+    "start:backend": "npm --prefix backend start",
+    "start:frontend": "npm --prefix frontend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
     "seed": "npm --prefix backend run seed",
-    "install:backend": "npm --prefix backend install"
+    "install:backend": "npm --prefix backend install",
+    "install:frontend": "npm --prefix frontend install",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install"
   }
 }

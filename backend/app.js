@@ -8,7 +8,6 @@ const express = require("express");
 const app = express();
 const mongoose = require("mongoose");
 const methodoverride = require("method-override");
-const ejsMate = require("ejs-mate");
 const ExpressError = require("./utils/ExpressError.js");
 const session = require("express-session");
 const flash = require("connect-flash");
@@ -22,13 +21,15 @@ const reviewRouter = require("./routes/review.js");
 const userRouter = require("./routes/user.js");
 const bookingRouter = require("./routes/booking.js");
 const notificationRouter = require("./routes/notification.js");
-const Listing = require("./models/listing.js");
 const Notification = require("./models/notification.js");
 const wrapAsync = require("./utils/wrapAsync.js");
 
-const FRONTEND_DIR = path.join(__dirname, "../frontend");
 const PORT = process.env.PORT || 8080;
 const ASSET_VERSION = Date.now();
+const VIEW_PAYLOAD_CONTENT_TYPE = "application/vnd.wanderlust-view+json";
+
+// Trust Render / reverse-proxy headers so protocol & cookies work cleanly in production
+app.set("trust proxy", 1);
 
 // ================== DB URL ==================
 const dbUrl = process.env.ATLASDB_URL || "mongodb://127.0.0.1:27017/wanderlust";
@@ -46,18 +47,40 @@ async function main() {
   await mongoose.connect(dbUrl);
 }
 
-// ================== View Engine & Middleware ==================
-app.set("view engine", "ejs");
-app.set("views", path.join(FRONTEND_DIR, "views"));
-app.engine("ejs", ejsMate);
-app.use(
-  express.static(path.join(FRONTEND_DIR, "public"), {
-    maxAge: process.env.NODE_ENV === "production" ? "1d" : 0,
-    etag: true,
-  })
-);
+// ================== CORS & Parsing Middleware ==================
+app.use((req, res, next) => {
+  const allowedOrigin = (process.env.FRONTEND_URL || "").replace(/\/+$/, "");
+  const origin = req.headers.origin;
+  if (origin && (!allowedOrigin || origin === allowedOrigin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type,Accept,Authorization,X-Requested-With,X-Frontend-Bridge"
+    );
+  }
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+  return next();
+});
+
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
 app.use(methodoverride("_method"));
+
+// ================== Health Check (Render / Uptime) ==================
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "wanderlust-backend",
+    dbConnected: mongoose.connection.readyState === 1,
+  });
+});
 
 // ================== Session Store ==================
 const store = MongoStore.create({
@@ -79,6 +102,7 @@ const sessionConfig = {
   saveUninitialized: true,
   cookie: {
     httpOnly: true,
+    sameSite: "lax",
     expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
     maxAge: 1000 * 60 * 60 * 24 * 7,
   },
@@ -94,42 +118,81 @@ passport.use(new LocalStrategy(User.authenticate()));
 passport.serializeUser(User.serializeUser());
 passport.deserializeUser(User.deserializeUser());
 
-const DEFAULT_LISTING_IMAGE =
-  "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1600&q=90";
-
-function hdImageUrl(url, width = 1400) {
-  if (!url || typeof url !== "string" || !url.trim()) {
-    return DEFAULT_LISTING_IMAGE;
-  }
-  const trimmed = url.trim();
+// ================== Serializer for Decoupled Frontend Bridge ==================
+function serializeForView(value, seen = new WeakSet()) {
+  if (value === null || value === undefined) return value;
+  if (typeof value !== "object") return value;
+  if (value instanceof Date) return value.toISOString();
   if (
-    trimmed.includes("images.unsplash.com") ||
-    trimmed.includes("plus.unsplash.com")
+    value instanceof mongoose.Types.ObjectId ||
+    value._bsontype === "ObjectId" ||
+    value._bsontype === "ObjectID"
   ) {
-    try {
-      const parsed = new URL(trimmed);
-      parsed.searchParams.set("auto", "format");
-      parsed.searchParams.set("fit", "crop");
-      parsed.searchParams.set("w", String(width));
-      parsed.searchParams.set("q", "90");
-      return parsed.toString();
-    } catch {
-      return trimmed;
+    return String(value);
+  }
+  if (seen.has(value)) return undefined;
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => serializeForView(item, seen));
+  }
+
+  let plain = value;
+  if (typeof value.toObject === "function") {
+    plain = value.toObject({ virtuals: true });
+    if (plain && plain._id && !plain.id) {
+      plain.id = String(plain._id);
     }
   }
-  // Keep Cloudinary URLs unmodified (only enforce https) so strict/signed URLs never break
-  if (trimmed.startsWith("http://res.cloudinary.com/")) {
-    return trimmed.replace("http://", "https://");
+
+  const out = {};
+  for (const [k, v] of Object.entries(plain)) {
+    if (k === "salt" || k === "hash" || k === "__v") continue;
+    out[k] = serializeForView(v, seen);
   }
-  return trimmed;
+  if (out._id && !out.id) {
+    out.id = String(out._id);
+  }
+  return out;
 }
+
+// Intercept res.render so backend stays 100% decoupled from frontend views/static files
+app.use((req, res, next) => {
+  res.render = function renderAsApiPayload(view, options = {}) {
+    const safeLocals = {
+      success: res.locals.success || [],
+      error: res.locals.error || [],
+      currUser: serializeForView(res.locals.currUser || null),
+      assetVersion: res.locals.assetVersion || ASSET_VERSION,
+      currentPath: res.locals.currentPath || req.path,
+      currentCategory: res.locals.currentCategory || "",
+      savedIds: Array.isArray(res.locals.savedIds) ? res.locals.savedIds : [],
+      unreadNotifications: Number(res.locals.unreadNotifications) || 0,
+      mapToken: process.env.MAP_TOKEN || "",
+    };
+
+    const payload = {
+      ok: res.statusCode < 400,
+      view,
+      data: serializeForView(options || {}),
+      locals: safeLocals,
+    };
+
+    if (req.get("x-frontend-bridge") === "1") {
+      res.setHeader("Content-Type", VIEW_PAYLOAD_CONTENT_TYPE + "; charset=utf-8");
+      return res.send(JSON.stringify(payload));
+    }
+
+    return res.json(payload);
+  };
+  next();
+});
 
 // ================== Locals Middleware ==================
 app.use(async (req, res, next) => {
   res.locals.success = req.flash("success");
   res.locals.error = req.flash("error");
   res.locals.currUser = req.user || null;
-  res.locals.hdImageUrl = hdImageUrl;
   res.locals.assetVersion = ASSET_VERSION;
   res.locals.currentPath = req.path;
   res.locals.currentCategory = req.query.category || "";
@@ -154,11 +217,20 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// ================== Home Redirect ==================
+// ================== Root Route ==================
 app.get(
   "/",
   wrapAsync(async (req, res) => {
-    res.redirect("/listings");
+    if (req.get("x-frontend-bridge") === "1") {
+      return res.redirect("/listings");
+    }
+    return res.json({
+      ok: true,
+      service: "wanderlust-backend",
+      message: "WanderLust Backend API is running.",
+      health: "/health",
+      frontendUrl: process.env.FRONTEND_URL || null,
+    });
   })
 );
 
@@ -193,5 +265,5 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+  console.log(`WanderLust Backend API listening on http://localhost:${PORT}`);
 });
