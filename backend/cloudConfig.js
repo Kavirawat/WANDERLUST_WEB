@@ -15,7 +15,28 @@ const storage = new CloudinaryStorage({
   },
 });
 
+function uploadBufferToCloudinary(buffer, folder = "Wanderlust_DEV") {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: "image",
+        allowed_formats: ["png", "jpg", "jpeg", "webp"],
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        return resolve({
+          url: result.secure_url || result.url,
+          filename: result.public_id,
+        });
+      }
+    );
+    stream.end(buffer);
+  });
+}
+
 module.exports = {
   cloudinary,
   storage,
+  uploadBufferToCloudinary,
 };

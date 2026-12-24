@@ -500,7 +500,8 @@
     </div>
   </a>
   <% } %>
-  <% if (restBatch.length % 3 !== 0) { %>
+  <% const showSeeMore = (typeof hasMoreHotels !== "undefined" && hasMoreHotels) || (restBatch.length % 3 !== 0); %>
+  <% if (showSeeMore) { %>
   <a class="listing-link see-more-desktop-col" href="/listings/all">
     <div class="card col listings-card">
       <div class="see-more-card-box">
@@ -511,6 +512,14 @@
   </a>
   <% } %>
 </div>
+<% if (typeof hasMoreHotels !== "undefined" && hasMoreHotels) { %>
+<div class="mobile-see-more-wrap">
+  <a href="/listings/all" class="mobile-see-more-btn">
+    <span>See More Hotels</span>
+    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+  </a>
+</div>
+<% } %>
 <% } %>
 <% } %>
 

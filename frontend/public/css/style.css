@@ -4520,3 +4520,37 @@ html[data-theme="dark"] .wl-loader-card {
     animation-duration: 1.6s;
   }
 }
+
+/* Mobile See More CTA at bottom of limited Home feed */
+.mobile-see-more-wrap {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-see-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 18px 0 12px;
+  }
+
+  .mobile-see-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    border-radius: 14px;
+    background-color: #fe424d;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 150ms ease-out;
+  }
+
+  .mobile-see-more-btn:hover {
+    background-color: #e0343f;
+    color: #ffffff;
+  }
+}

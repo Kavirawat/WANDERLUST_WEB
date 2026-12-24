@@ -4,8 +4,12 @@ const wrapAsync = require("../utils/wrapAsync.js");
 const { isloggedIn, isOwner, validateListing } = require("../middleware.js");
 const listingController = require("../controllers/listings.js");
 const multer = require("multer");
-const { storage } = require("../cloudConfig.js");
-const upload = multer({ storage });
+
+// Use memoryStorage so we can compute SHA-256 hash and reject duplicates BEFORE uploading to Cloudinary
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 router
   .route("/")

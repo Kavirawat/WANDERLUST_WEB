@@ -1,9 +1,55 @@
+const crypto = require("crypto");
 const Listing = require("../models/listing");
 const Booking = require("../models/booking");
 const { notifyAllUsersForNewHotel } = require("./notifications");
+const { uploadBufferToCloudinary } = require("../cloudConfig");
 const maptilerClient = require("@maptiler/client");
 const mapToken = process.env.MAP_TOKEN;
 maptilerClient.config.apiKey = mapToken;
+
+const ALLOWED_IMAGE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+]);
+
+function hashImageBuffer(buffer) {
+  return crypto.createHash("sha256").update(buffer).digest("hex");
+}
+
+async function checkDuplicateHotelAndImage(listingData, imageHash, excludeId) {
+  const cleanTitle = String((listingData && listingData.title) || "").trim();
+  const baseExclude = excludeId ? { _id: { $ne: excludeId } } : {};
+
+  if (cleanTitle) {
+    const existingHotel = await Listing.findOne({
+      ...baseExclude,
+      title: { $regex: `^${escapeRegex(cleanTitle)}$`, $options: "i" },
+    })
+      .select("_id title")
+      .lean();
+
+    if (existingHotel) {
+      return `Hotel "${existingHotel.title}" already exists! You cannot add the same hotel twice.`;
+    }
+  }
+
+  if (imageHash) {
+    const existingImage = await Listing.findOne({
+      ...baseExclude,
+      "image.hash": imageHash,
+    })
+      .select("_id title")
+      .lean();
+
+    if (existingImage) {
+      return `Duplicate image detected! This photo is already used by "${existingImage.title}". Please upload a different photo.`;
+    }
+  }
+
+  return null;
+}
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -53,8 +99,16 @@ module.exports.index = async (req, res) => {
     filter.price = priceRange;
   }
 
-  const [allListings, cities] = await Promise.all([
-    Listing.find(filter),
+  const isUnfilteredHome = Object.keys(filter).length === 0;
+  const HOME_LIMIT = 14; // 6 in top Trending Hotels + 8 in More Hotels + 1 See More card (exact 3-col desktop grid)
+
+  const listingsQuery = isUnfilteredHome
+    ? Listing.find(filter).limit(HOME_LIMIT)
+    : Listing.find(filter);
+
+  const [allListings, totalHotelsCount, cities] = await Promise.all([
+    listingsQuery,
+    isUnfilteredHome ? Listing.countDocuments({}) : Promise.resolve(0),
     Listing.aggregate([
       { $match: { location: { $exists: true, $ne: "" } } },
       {
@@ -89,6 +143,8 @@ module.exports.index = async (req, res) => {
   res.render("listings/index.ejs", {
     allListings,
     cities,
+    hasMoreHotels: isUnfilteredHome && totalHotelsCount > allListings.length,
+    totalHotelsCount: isUnfilteredHome ? totalHotelsCount : allListings.length,
     activeCategory: effectiveCategory,
     filters: {
       q: q.trim(),
@@ -158,6 +214,17 @@ module.exports.showListing = async (req, res) => {
 };
 
 async function publishListing(listingData, imageObj, ownerId) {
+  const dupErr = await checkDuplicateHotelAndImage(
+    listingData,
+    imageObj && imageObj.hash ? imageObj.hash : null,
+    null
+  );
+  if (dupErr) {
+    const err = new Error(dupErr);
+    err.statusCode = 409;
+    throw err;
+  }
+
   let geometry = { type: "Point", coordinates: [0, 0] };
   try {
     const result = await maptilerClient.geocoding.forward(
@@ -171,7 +238,12 @@ async function publishListing(listingData, imageObj, ownerId) {
     // Keep fallback coordinates if geocoding fails
   }
 
-  const normalizedData = { ...listingData };
+  const normalizedData = {
+    ...listingData,
+    title: String(listingData.title || "").trim(),
+    location: String(listingData.location || "").trim(),
+    country: String(listingData.country || "").trim(),
+  };
   if (typeof normalizedData.amenities === "string") {
     normalizedData.amenities = [normalizedData.amenities];
   } else if (!Array.isArray(normalizedData.amenities)) {
@@ -192,9 +264,34 @@ async function publishListing(listingData, imageObj, ownerId) {
 module.exports.publishListing = publishListing;
 
 module.exports.createListing = async (req, res) => {
-  const imageObj = req.file
-    ? { url: req.file.path, filename: req.file.filename }
-    : null;
+  if (req.file && !ALLOWED_IMAGE_MIMES.has(req.file.mimetype)) {
+    req.flash("error", "Please upload a valid PNG, JPG, JPEG, or WEBP image.");
+    return res.redirect("/listings/new");
+  }
+
+  const imageHash =
+    req.file && req.file.buffer ? hashImageBuffer(req.file.buffer) : null;
+
+  // Reject duplicate hotel name OR duplicate photo BEFORE uploading to Cloudinary
+  const dupError = await checkDuplicateHotelAndImage(
+    req.body.listing,
+    imageHash,
+    null
+  );
+  if (dupError) {
+    req.flash("error", dupError);
+    return res.redirect("/listings/new");
+  }
+
+  let imageObj = null;
+  if (req.file && req.file.buffer) {
+    const uploaded = await uploadBufferToCloudinary(req.file.buffer);
+    imageObj = {
+      url: uploaded.url,
+      filename: uploaded.filename,
+      hash: imageHash,
+    };
+  }
 
   if (!req.isAuthenticated || !req.isAuthenticated()) {
     req.session.pendingListing = {
@@ -224,11 +321,42 @@ module.exports.renderEditForm = async (req, res) => {
 
 module.exports.updateListing = async (req, res) => {
   const { id } = req.params;
-  const listing = await Listing.findByIdAndUpdate(id, { ...req.body.listing });
-  if (listing && typeof req.file !== "undefined") {
+
+  if (req.file && !ALLOWED_IMAGE_MIMES.has(req.file.mimetype)) {
+    req.flash("error", "Please upload a valid PNG, JPG, JPEG, or WEBP image.");
+    return res.redirect(`/listings/${id}/edit`);
+  }
+
+  const imageHash =
+    req.file && req.file.buffer ? hashImageBuffer(req.file.buffer) : null;
+
+  // Reject duplicate hotel name OR duplicate photo used by another hotel
+  const dupError = await checkDuplicateHotelAndImage(
+    req.body.listing,
+    imageHash,
+    id
+  );
+  if (dupError) {
+    req.flash("error", dupError);
+    return res.redirect(`/listings/${id}/edit`);
+  }
+
+  const updatedPayload = {
+    ...req.body.listing,
+    title: String(req.body.listing.title || "").trim(),
+    location: String(req.body.listing.location || "").trim(),
+    country: String(req.body.listing.country || "").trim(),
+  };
+
+  const listing = await Listing.findByIdAndUpdate(id, updatedPayload, {
+    new: true,
+  });
+  if (listing && req.file && req.file.buffer) {
+    const uploaded = await uploadBufferToCloudinary(req.file.buffer);
     listing.image = {
-      url: req.file.path,
-      filename: req.file.filename,
+      url: uploaded.url,
+      filename: uploaded.filename,
+      hash: imageHash,
     };
     await listing.save();
   }

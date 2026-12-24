@@ -11,6 +11,10 @@ const listingSchema = new Schema({
   image: {
     url: String,
     filename: String,
+    hash: {
+      type: String,
+      index: true,
+    },
   },
   price: Number,
   location: String,

@@ -178,7 +178,11 @@ module.exports.signUp = async (req, res, next) => {
           req.flash("success", "Welcome to WanderLust! Your hotel is now live.");
           return res.redirect(`/listings/${saved._id}`);
         } catch (pubErr) {
-          req.flash("error", "Account created, but could not publish hotel.");
+          delete req.session.pendingListing;
+          req.flash(
+            "error",
+            pubErr.message || "Account created, but could not publish hotel."
+          );
           return res.redirect("/listings/new");
         }
       }
@@ -209,7 +213,11 @@ module.exports.login = async (req, res) => {
       req.flash("success", "Welcome back! Your hotel is now live.");
       return res.redirect(`/listings/${saved._id}`);
     } catch (pubErr) {
-      req.flash("error", "Logged in, but could not publish hotel. Please try again.");
+      delete req.session.pendingListing;
+      req.flash(
+        "error",
+        pubErr.message || "Logged in, but could not publish hotel. Please try again."
+      );
       return res.redirect("/listings/new");
     }
   }
