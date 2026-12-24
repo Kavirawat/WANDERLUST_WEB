@@ -183,10 +183,23 @@
                 <div class="text-muted small">Phone: <%= hbPhone %></div>
                 <% } %>
               </div>
-              <span class="booking-status booking-status--<%= hb.status %>" data-booking-status-badge>
-                <i class="<%= hbIcon %>" aria-hidden="true"></i>
-                <span data-booking-status-text><%= hbLabel %></span>
-              </span>
+              <div class="booking-status-group">
+                <span class="booking-status booking-status--<%= hb.status %>" data-booking-status-badge>
+                  <i class="<%= hbIcon %>" aria-hidden="true"></i>
+                  <span data-booking-status-text><%= hbLabel %></span>
+                </span>
+                <a
+                  href="<%= hbPhone ? 'tel:' + hbPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
+                  class="booking-call-icon-btn"
+                  data-call-action
+                  data-phone="<%= hbPhone %>"
+                  aria-label="Call Guest"
+                  title="Call Guest"
+                  <%= hb.status === "confirmed" ? "" : "hidden" %>
+                >
+                  <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                </a>
+              </div>
             </div>
             <div class="small text-muted mt-1 d-flex flex-wrap gap-3">
               <span>
@@ -196,11 +209,12 @@
               </span>
               <span><%= hb.nights %> <%= hb.nights === 1 ? "night" : "nights" %> &middot; <%= hb.guests %> <%= hb.guests === 1 ? "guest" : "guests" %></span>
               <span class="price fw-semibold text-dark">&#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></span>
-              <span class="booking-pay-tag <%= hb.paymentStatus === 'paid' ? 'booking-pay-tag--paid' : '' %>">
-                <%= hb.paymentMethod === "upi" ? "Paid via UPI" : hb.paymentMethod === "card" ? "Paid via Card" : "Pay at Hotel" %>
-              </span>
             </div>
             <div class="booking-actions-row mt-2">
+              <span class="booking-pay-pill <%= hb.paymentStatus === 'paid' ? 'booking-pay-pill--paid' : '' %>">
+                <i class="fa-solid <%= hb.paymentStatus === 'paid' ? 'fa-shield-halved' : 'fa-wallet' %>" aria-hidden="true"></i>
+                <span><%= hb.paymentMethod === "upi" ? "Paid via UPI" : hb.paymentMethod === "card" ? "Paid via Card" : "Pay at Hotel" %></span>
+              </span>
               <% if (hb.status === "pending") { %>
               <button
                 type="button"
@@ -211,17 +225,6 @@
                 <span>Accept Booking</span>
               </button>
               <% } %>
-              <a
-                href="<%= hbPhone ? 'tel:' + hbPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
-                class="btn btn-sm booking-call-btn"
-                data-call-action
-                data-phone="<%= hbPhone %>"
-                aria-label="Call Guest"
-                <%= hb.status === "confirmed" ? "" : "hidden" %>
-              >
-                <i class="fa-solid fa-phone" aria-hidden="true"></i>
-                <span>Call Guest</span>
-              </a>
             </div>
           </div>
           <% } %>

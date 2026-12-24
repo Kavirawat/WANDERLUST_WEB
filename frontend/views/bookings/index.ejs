@@ -155,10 +155,23 @@
             <% } %>
           </div>
 
-          <span class="booking-status booking-status--<%= booking.status %>" data-booking-status-badge>
-            <i class="<%= st.icon %>" aria-hidden="true"></i>
-            <span data-booking-status-text><%= st.label %></span>
-          </span>
+          <div class="booking-status-group">
+            <span class="booking-status booking-status--<%= booking.status %>" data-booking-status-badge>
+              <i class="<%= st.icon %>" aria-hidden="true"></i>
+              <span data-booking-status-text><%= st.label %></span>
+            </span>
+            <a
+              href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
+              class="booking-call-icon-btn"
+              data-call-action
+              data-phone="<%= callPhone %>"
+              aria-label="<%= callLabel %>"
+              title="<%= callLabel %>"
+              <%= booking.status === "confirmed" ? "" : "hidden" %>
+            >
+              <i class="fa-solid fa-phone" aria-hidden="true"></i>
+            </a>
+          </div>
         </div>
 
         <% if (currentView === "host" && booking.user) { %>
@@ -174,13 +187,13 @@
           <span><strong>Dates:</strong> <%= checkInText %> &ndash; <%= checkOutText %></span>
           <span><strong>Stay:</strong> <%= booking.nights %> <%= booking.nights === 1 ? "night" : "nights" %> &middot; <%= booking.guests %> <%= booking.guests === 1 ? "guest" : "guests" %></span>
           <span class="price"><strong>Total:</strong> &#8377;<%= booking.totalPrice.toLocaleString("en-IN") %> <span class="text-muted small">(incl. GST)</span></span>
-          <span class="booking-pay-tag <%= isPaidOnline ? 'booking-pay-tag--paid' : '' %>">
-            <i class="fa-solid <%= isPaidOnline ? 'fa-shield-halved' : 'fa-wallet' %>" aria-hidden="true"></i>
-            <%= payLabel %><% if (booking.paymentRef) { %> &middot; <%= booking.paymentRef %><% } %>
-          </span>
         </div>
 
         <div class="booking-actions-row mt-3" data-booking-actions>
+          <span class="booking-pay-pill <%= isPaidOnline ? 'booking-pay-pill--paid' : '' %>">
+            <i class="fa-solid <%= isPaidOnline ? 'fa-shield-halved' : 'fa-wallet' %>" aria-hidden="true"></i>
+            <span><%= payLabel %><% if (booking.paymentRef) { %> &middot; <%= booking.paymentRef %><% } %></span>
+          </span>
           <% if (currentView === "host") { %>
             <% if (booking.status === "pending") { %>
             <button
@@ -192,17 +205,6 @@
               <span>Accept Booking</span>
             </button>
             <% } %>
-            <a
-              href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
-              class="btn booking-call-btn btn-sm"
-              data-call-action
-              data-phone="<%= callPhone %>"
-              aria-label="<%= callLabel %>"
-              <%= booking.status === "confirmed" ? "" : "hidden" %>
-            >
-              <i class="fa-solid fa-phone" aria-hidden="true"></i>
-              <span><%= callLabel %></span>
-            </a>
             <% if (booking.status === "cancelled") { %>
             <button
               type="button"
@@ -215,17 +217,6 @@
             </button>
             <% } %>
           <% } else { %>
-            <a
-              href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
-              class="btn booking-call-btn btn-sm"
-              data-call-action
-              data-phone="<%= callPhone %>"
-              aria-label="<%= callLabel %>"
-              <%= booking.status === "confirmed" ? "" : "hidden" %>
-            >
-              <i class="fa-solid fa-phone" aria-hidden="true"></i>
-              <span><%= callLabel %></span>
-            </a>
             <% if (booking.status === "pending") { %>
             <button
               type="button"

@@ -4348,3 +4348,84 @@ html[data-theme="dark"] .hidden-hotel-row {
 html[data-theme="dark"] .hidden-hotel-title {
   color: #f3f4f6;
 }
+
+/* Booking Status + Icon-only Call Button & Bottom Payment Pill */
+.booking-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.booking-call-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  background-color: #ecfdf5;
+  color: #15803d;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: background-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
+}
+
+.booking-call-icon-btn:hover {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.booking-call-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.booking-call-icon-btn[hidden] {
+  display: none !important;
+}
+
+.booking-pay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background-color: #f8f7f5;
+  color: #374151;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.booking-pay-pill--paid {
+  border-color: rgba(22, 163, 74, 0.28);
+  background-color: #ecfdf5;
+  color: #15803d;
+}
+
+html[data-theme="dark"] .booking-call-icon-btn {
+  background-color: rgba(22, 163, 74, 0.2);
+  border-color: rgba(34, 197, 94, 0.42);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .booking-call-icon-btn:hover {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .booking-pay-pill {
+  background-color: #20242e;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .booking-pay-pill--paid {
+  background-color: rgba(22, 163, 74, 0.18);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
