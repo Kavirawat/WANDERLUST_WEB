@@ -156,10 +156,6 @@
           </div>
 
           <div class="booking-status-group">
-            <span class="booking-status booking-status--<%= booking.status %>" data-booking-status-badge>
-              <i class="<%= st.icon %>" aria-hidden="true"></i>
-              <span data-booking-status-text><%= st.label %></span>
-            </span>
             <a
               href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
               class="booking-call-icon-btn"
@@ -171,6 +167,10 @@
             >
               <i class="fa-solid fa-phone" aria-hidden="true"></i>
             </a>
+            <span class="booking-status booking-status--<%= booking.status %>" data-booking-status-badge>
+              <i class="<%= st.icon %>" aria-hidden="true"></i>
+              <span data-booking-status-text><%= st.label %></span>
+            </span>
           </div>
         </div>
 

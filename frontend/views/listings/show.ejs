@@ -184,10 +184,6 @@
                 <% } %>
               </div>
               <div class="booking-status-group">
-                <span class="booking-status booking-status--<%= hb.status %>" data-booking-status-badge>
-                  <i class="<%= hbIcon %>" aria-hidden="true"></i>
-                  <span data-booking-status-text><%= hbLabel %></span>
-                </span>
                 <a
                   href="<%= hbPhone ? 'tel:' + hbPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
                   class="booking-call-icon-btn"
@@ -199,6 +195,10 @@
                 >
                   <i class="fa-solid fa-phone" aria-hidden="true"></i>
                 </a>
+                <span class="booking-status booking-status--<%= hb.status %>" data-booking-status-badge>
+                  <i class="<%= hbIcon %>" aria-hidden="true"></i>
+                  <span data-booking-status-text><%= hbLabel %></span>
+                </span>
               </div>
             </div>
             <div class="small text-muted mt-1 d-flex flex-wrap gap-3">

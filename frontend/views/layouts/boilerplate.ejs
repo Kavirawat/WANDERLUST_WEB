@@ -46,6 +46,12 @@
     <%- block('head') %>
   </head>
   <body>
+    <div class="wl-top-progress" id="wlTopProgress" aria-hidden="true"></div>
+    <div class="wl-page-loader" id="wlPageLoader" role="status" aria-live="polite" aria-label="Loading" hidden>
+      <div class="wl-loader-card">
+        <span class="wl-spinner" aria-hidden="true"></span>
+      </div>
+    </div>
     <div id="appShellContent">
       <%- include("../includes/flash.ejs") %>
       <%- include("../includes/navbar.ejs") %>

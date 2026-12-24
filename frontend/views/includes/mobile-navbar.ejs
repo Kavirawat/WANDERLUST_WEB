@@ -423,10 +423,16 @@
         return;
       }
 
-      // Not cached yet: immediately show smooth skeleton (never freeze on old screen!)
+      // Not cached yet: immediately show smooth skeleton + spinning loader
+      if (typeof window.showWanderlustLoader === "function") {
+        window.showWanderlustLoader(true);
+      }
       renderInstantSkeleton(shell);
       const entry = await fetchTabPayload(targetHref);
       if (seq !== activeSwapSeq) return;
+      if (typeof window.hideWanderlustLoader === "function") {
+        window.hideWanderlustLoader();
+      }
       if (entry) {
         mountShellHtml(entry, true);
       } else {

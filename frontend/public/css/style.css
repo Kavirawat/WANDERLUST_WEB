@@ -4429,3 +4429,94 @@ html[data-theme="dark"] .booking-pay-pill--paid {
   border-color: rgba(34, 197, 94, 0.35);
   color: #86efac;
 }
+
+/* Global Smooth Top Progress Bar & Spinning Page Loader */
+.wl-top-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #fe424d, #ff7a59);
+  z-index: 2100;
+  opacity: 0;
+  pointer-events: none;
+  transition: width 350ms ease-out, opacity 200ms ease-out;
+}
+
+.wl-top-progress.is-active {
+  width: 78%;
+  opacity: 1;
+}
+
+.wl-top-progress.is-done {
+  width: 100%;
+  opacity: 0;
+}
+
+.wl-page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 2090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 17, 21, 0.22);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.wl-page-loader[hidden] {
+  display: none !important;
+}
+
+.wl-loader-card {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wl-spinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 3px solid rgba(254, 66, 77, 0.2);
+  border-top-color: #fe424d;
+  animation: wlSpin 0.72s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.wl-spinner--sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2.5px;
+}
+
+@keyframes wlSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+html[data-theme="dark"] .wl-page-loader {
+  background-color: rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="dark"] .wl-loader-card {
+  background-color: rgba(23, 26, 33, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-spinner {
+    animation-duration: 1.6s;
+  }
+}
