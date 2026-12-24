@@ -103,6 +103,55 @@ app.get("/health", (req, res) => {
   });
 });
 
+// Lightweight backend readiness probe used by the branded skeleton loader
+app.get("/api-wake", (req, res) => {
+  const isHttpsBackend = parsedBackend.protocol === "https:";
+  const transport = isHttpsBackend ? https : http;
+  const targetUrl = new URL("/health", BACKEND_URL);
+
+  const probe = transport.request(
+    {
+      protocol: targetUrl.protocol,
+      hostname: targetUrl.hostname,
+      port: targetUrl.port || (isHttpsBackend ? 443 : 80),
+      method: "GET",
+      path: "/health",
+      headers: {
+        accept: "application/json",
+        "x-frontend-bridge": "1",
+        host: targetUrl.host,
+      },
+      timeout: 8000,
+    },
+    (probeRes) => {
+      const ct = String(probeRes.headers["content-type"] || "");
+      probeRes.resume();
+      const ready =
+        probeRes.statusCode === 200 && ct.includes("application/json");
+      return res.status(200).json({ ready });
+    }
+  );
+
+  probe.on("timeout", () => probe.destroy());
+  probe.on("error", () => {
+    if (!res.headersSent) res.status(200).json({ ready: false });
+  });
+  probe.end();
+});
+
+function setFallbackLocals(req, res) {
+  res.locals.success = [];
+  res.locals.error = [];
+  res.locals.currUser = null;
+  res.locals.hdImageUrl = hdImageUrl;
+  res.locals.assetVersion = ASSET_VERSION;
+  res.locals.currentPath = req.path;
+  res.locals.currentCategory = "";
+  res.locals.savedIds = [];
+  res.locals.unreadNotifications = 0;
+  res.locals.mapToken = process.env.MAP_TOKEN || "";
+}
+
 // Bridge all dynamic pages, forms, uploads, auth & JSON calls to standalone Backend API
 app.use((req, res) => {
   const isHttpsBackend = parsedBackend.protocol === "https:";
@@ -110,9 +159,15 @@ app.use((req, res) => {
   const targetUrl = new URL(req.originalUrl || "/", BACKEND_URL);
   const isHttpsClient =
     req.secure || req.get("x-forwarded-proto") === "https";
+  const isBrowserPageGet =
+    req.method === "GET" &&
+    !req.get("x-requested-with") &&
+    String(req.headers.accept || "").includes("text/html");
 
   const forwardHeaders = {
     "x-frontend-bridge": "1",
+    // Always request JSON from backend so Render NEVER returns its HTML waking splash screen
+    accept: `${VIEW_PAYLOAD_CONTENT_TYPE}, application/json;q=0.9`,
     "x-forwarded-for": req.ip || "",
     "x-forwarded-proto": isHttpsClient ? "https" : "http",
     host: targetUrl.host,
@@ -120,7 +175,6 @@ app.use((req, res) => {
 
   const passThroughHeaders = [
     "cookie",
-    "accept",
     "accept-language",
     "content-type",
     "content-length",
@@ -134,6 +188,19 @@ app.use((req, res) => {
     }
   }
 
+  let settled = false;
+  let coldStartTimer = null;
+
+  // On GET browser navigation, if backend is cold-starting (>5s), show branded WanderLust skeleton immediately
+  if (isBrowserPageGet) {
+    coldStartTimer = setTimeout(() => {
+      if (settled || res.headersSent) return;
+      settled = true;
+      setFallbackLocals(req, res);
+      res.status(200).render("loading.ejs");
+    }, 5500);
+  }
+
   const proxyReq = transport.request(
     {
       protocol: targetUrl.protocol,
@@ -142,10 +209,32 @@ app.use((req, res) => {
       method: req.method,
       path: targetUrl.pathname + targetUrl.search,
       headers: forwardHeaders,
-      timeout: 60000,
+      timeout: 55000,
     },
     (proxyRes) => {
+      if (coldStartTimer) clearTimeout(coldStartTimer);
+      if (settled || res.headersSent) {
+        proxyRes.resume();
+        return;
+      }
+
       const statusCode = proxyRes.statusCode || 200;
+      const contentType = String(proxyRes.headers["content-type"] || "");
+
+      // Never leak Render's HTML waking/gateway interstitial page to frontend users
+      if (contentType.includes("text/html")) {
+        settled = true;
+        proxyRes.resume();
+        setFallbackLocals(req, res);
+        if (isBrowserPageGet) {
+          return res.status(200).render("loading.ejs");
+        }
+        return res.status(503).json({
+          ok: false,
+          message: "Backend server is waking up. Please retry in a few seconds.",
+        });
+      }
+
       const setCookies = normalizeSetCookies(
         proxyRes.headers["set-cookie"],
         isHttpsClient
@@ -160,6 +249,7 @@ app.use((req, res) => {
         statusCode < 400 &&
         proxyRes.headers.location
       ) {
+        settled = true;
         let loc = proxyRes.headers.location;
         if (loc.startsWith(BACKEND_URL)) {
           loc = loc.slice(BACKEND_URL.length) || "/";
@@ -168,13 +258,13 @@ app.use((req, res) => {
         return res.redirect(statusCode, loc);
       }
 
-      const contentType = String(proxyRes.headers["content-type"] || "");
-
       // Backend returned a structured EJS view payload -> render locally with exact frontend design
       if (contentType.includes(VIEW_PAYLOAD_CONTENT_TYPE)) {
         const chunks = [];
         proxyRes.on("data", (chunk) => chunks.push(chunk));
         proxyRes.on("end", () => {
+          if (settled || res.headersSent) return;
+          settled = true;
           try {
             const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
             const locals = payload.locals || {};
@@ -199,15 +289,7 @@ app.use((req, res) => {
               .render(payload.view, payload.data || {});
           } catch (parseErr) {
             console.error("Failed to render backend view payload:", parseErr);
-            res.locals.success = [];
-            res.locals.error = [];
-            res.locals.currUser = null;
-            res.locals.hdImageUrl = hdImageUrl;
-            res.locals.assetVersion = ASSET_VERSION;
-            res.locals.currentPath = req.path;
-            res.locals.currentCategory = "";
-            res.locals.savedIds = [];
-            res.locals.unreadNotifications = 0;
+            setFallbackLocals(req, res);
             return res.status(502).render("error.ejs", {
               message: "Unable to load page data from backend. Please try again.",
             });
@@ -217,6 +299,7 @@ app.use((req, res) => {
       }
 
       // Non-view responses (e.g. POST /saved/:id JSON) -> stream directly
+      settled = true;
       if (contentType) {
         res.setHeader("Content-Type", contentType);
       }
@@ -230,18 +313,15 @@ app.use((req, res) => {
   });
 
   proxyReq.on("error", (err) => {
+    if (coldStartTimer) clearTimeout(coldStartTimer);
     console.error("Backend bridge error:", err.message);
-    if (res.headersSent) return;
+    if (settled || res.headersSent) return;
+    settled = true;
 
-    res.locals.success = [];
-    res.locals.error = [];
-    res.locals.currUser = null;
-    res.locals.hdImageUrl = hdImageUrl;
-    res.locals.assetVersion = ASSET_VERSION;
-    res.locals.currentPath = req.path;
-    res.locals.currentCategory = "";
-    res.locals.savedIds = [];
-    res.locals.unreadNotifications = 0;
+    setFallbackLocals(req, res);
+    if (isBrowserPageGet) {
+      return res.status(200).render("loading.ejs");
+    }
 
     res.status(503).render("error.ejs", {
       message:

@@ -3845,3 +3845,114 @@ html[data-theme="dark"] .cn-orb {
   max-width: 100%;
   border-radius: 0.75rem;
 }
+
+/* Branded Cold-Start Skeleton Loader (replaces host interstitial pages) */
+.wl-wake-shell {
+  padding: 24px 0 48px;
+}
+
+.wl-wake-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.wl-wake-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #fe424d;
+  animation: wlPulseDot 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes wlPulseDot {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.wl-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 991px) {
+  .wl-skel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .wl-skel-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+.wl-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wl-skel-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+}
+
+.wl-skel-line {
+  height: 14px;
+  border-radius: 8px;
+}
+
+.wl-skel-line--title {
+  width: 68%;
+  height: 16px;
+}
+
+.wl-skel-line--sub {
+  width: 48%;
+}
+
+.wl-skel-line--price {
+  width: 34%;
+}
+
+.wl-shimmer {
+  background: linear-gradient(90deg, #eceae6 25%, #f5f4f0 50%, #eceae6 75%);
+  background-size: 200% 100%;
+  animation: wlShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes wlShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+html[data-theme="dark"] .wl-wake-status-bar {
+  background-color: #171a21;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #e5e7eb;
+}
+
+html[data-theme="dark"] .wl-shimmer {
+  background: linear-gradient(90deg, #1b1f28 25%, #252b37 50%, #1b1f28 75%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-wake-dot,
+  .wl-shimmer {
+    animation: none;
+  }
+}

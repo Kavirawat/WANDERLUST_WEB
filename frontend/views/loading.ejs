@@ -1,0 +1,59 @@
+<% layout("/layouts/boilerplate") %>
+
+<section class="wl-wake-shell" aria-live="polite" aria-busy="true">
+  <div class="wl-wake-status-bar">
+    <span class="wl-wake-dot" aria-hidden="true"></span>
+    <span id="wlWakeText">Loading WanderLust hotels...</span>
+    <button type="button" class="btn btn-sm btn-outline-dark ms-auto" id="wlWakeRetryBtn" hidden>
+      Retry now
+    </button>
+  </div>
+
+  <div class="wl-skel-grid" aria-hidden="true">
+    <% for (let i = 0; i < 6; i++) { %>
+    <div class="wl-skel-card">
+      <div class="wl-skel-img wl-shimmer"></div>
+      <div class="wl-skel-line wl-skel-line--title wl-shimmer"></div>
+      <div class="wl-skel-line wl-skel-line--sub wl-shimmer"></div>
+      <div class="wl-skel-line wl-skel-line--price wl-shimmer"></div>
+    </div>
+    <% } %>
+  </div>
+</section>
+
+<script>
+  (function pollBackendReady() {
+    const textEl = document.getElementById("wlWakeText");
+    const retryBtn = document.getElementById("wlWakeRetryBtn");
+    let attempts = 0;
+    const maxAttempts = 25;
+
+    async function check() {
+      attempts += 1;
+      try {
+        const res = await fetch("/api-wake", { cache: "no-store" });
+        const data = await res.json();
+        if (data && data.ready) {
+          window.location.reload();
+          return;
+        }
+      } catch (e) {
+        // continue polling
+      }
+
+      if (attempts >= maxAttempts) {
+        if (textEl) textEl.textContent = "Server is taking longer than expected.";
+        if (retryBtn) retryBtn.hidden = false;
+        return;
+      }
+
+      setTimeout(check, 2000);
+    }
+
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => window.location.reload());
+    }
+
+    setTimeout(check, 1500);
+  })();
+</script>
