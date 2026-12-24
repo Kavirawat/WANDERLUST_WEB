@@ -49,10 +49,38 @@ const bookingSchema = new Schema(
       required: true,
       min: 0,
     },
+    guestPhone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    paymentMethod: {
+      type: String,
+      enum: ["pay_at_hotel", "upi", "card"],
+      default: "pay_at_hotel",
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "pay_at_hotel"],
+      default: "pay_at_hotel",
+    },
+    paymentRef: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     status: {
       type: String,
-      enum: ["confirmed", "cancelled"],
-      default: "confirmed",
+      enum: ["pending", "confirmed", "cancelled"],
+      default: "pending",
+    },
+    hiddenByGuest: {
+      type: Boolean,
+      default: false,
+    },
+    hiddenByHost: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }

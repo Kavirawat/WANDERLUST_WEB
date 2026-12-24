@@ -199,8 +199,73 @@
       </span>
       <i class="fa-solid fa-chevron-right text-muted" aria-hidden="true"></i>
     </a>
+
+    <% if (isLoggedIn) { %>
+    <% const hiddenList = typeof hiddenBookings !== "undefined" && Array.isArray(hiddenBookings) ? hiddenBookings : []; %>
+    <button type="button" class="settings-row settings-row-link w-100 text-start" id="openHiddenHotelsBtn">
+      <span class="account-option-left">
+        <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+        <span>
+          <strong class="d-block settings-row-title">Hotels Hide</strong>
+          <small class="text-muted">View and unhide hidden cancelled bookings</small>
+        </span>
+      </span>
+      <span class="account-option-right">
+        <span class="account-badge" id="hiddenHotelsCountBadge" <%= hiddenList.length > 0 ? "" : "hidden" %>><%= hiddenList.length %></span>
+        <i class="fa-solid fa-chevron-right text-muted" aria-hidden="true"></i>
+      </span>
+    </button>
+    <% } %>
   </div>
 </dialog>
+
+<% if (isLoggedIn) { %>
+<% const hiddenListModal = typeof hiddenBookings !== "undefined" && Array.isArray(hiddenBookings) ? hiddenBookings : []; %>
+<dialog id="hiddenHotelsDialog" class="mobile-filter-dialog" aria-labelledby="hiddenHotelsTitle">
+  <div class="mobile-filter-header">
+    <h2 id="hiddenHotelsTitle" class="h5 fw-bold mb-0">Hotels Hide</h2>
+    <button type="button" class="mobile-filter-close" id="closeHiddenHotelsBtn" aria-label="Close hidden hotels">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="hidden-hotels-list" id="hiddenHotelsList">
+    <% if (hiddenListModal.length === 0) { %>
+    <p class="text-muted text-center py-4 mb-0" id="hiddenHotelsEmpty">No hidden bookings.</p>
+    <% } else { %>
+      <% for (let hb of hiddenListModal) { %>
+      <%
+        const hListing = hb.listing;
+        const hTitle = hListing ? hListing.title : "Hotel";
+        const hRaw = hListing && hListing.image && hListing.image.url ? hListing.image.url : "";
+        const hImg = typeof hdImageUrl === "function"
+          ? hdImageUrl(hRaw, 300)
+          : (hRaw || "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=300&q=80");
+        const hIn = new Date(hb.checkIn).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        const hOut = new Date(hb.checkOut).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      %>
+      <div class="hidden-hotel-row" data-hidden-booking-id="<%= hb._id %>">
+        <img src="<%= hImg %>" alt="<%= hTitle %>" class="hidden-hotel-thumb" />
+        <div class="hidden-hotel-info">
+          <strong class="hidden-hotel-title"><%= hTitle %></strong>
+          <small class="text-muted d-block"><%= hIn %> &ndash; <%= hOut %> &middot; &#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></small>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm hidden-hotel-unhide-btn unhide-booking-trigger"
+          data-booking-id="<%= hb._id %>"
+        >
+          <i class="fa-regular fa-eye" aria-hidden="true"></i>
+          <span>Unhide</span>
+        </button>
+      </div>
+      <% } %>
+    <% } %>
+  </div>
+</dialog>
+<% } %>
+
+<div class="detail-toast" id="accountToast" role="status" aria-live="polite" hidden></div>
 
 <script>
   (function initAccountSettings() {
@@ -241,6 +306,84 @@
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.close();
     });
+
+    // Hotels Hide modal (view & unhide hidden cancelled bookings)
+    const openHiddenBtn = document.getElementById("openHiddenHotelsBtn");
+    const hiddenDialog = document.getElementById("hiddenHotelsDialog");
+    const closeHiddenBtn = document.getElementById("closeHiddenHotelsBtn");
+    const hiddenListEl = document.getElementById("hiddenHotelsList");
+    const hiddenBadge = document.getElementById("hiddenHotelsCountBadge");
+    const accountToast = document.getElementById("accountToast");
+    let toastTimer = null;
+
+    function showAccountToast(msg) {
+      if (!accountToast) return;
+      accountToast.textContent = msg;
+      accountToast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        accountToast.hidden = true;
+      }, 2600);
+    }
+
+    if (openHiddenBtn && hiddenDialog) {
+      openHiddenBtn.addEventListener("click", () => {
+        if (dialog.open) dialog.close();
+        if (!hiddenDialog.open) hiddenDialog.showModal();
+      });
+      if (closeHiddenBtn) {
+        closeHiddenBtn.addEventListener("click", () => hiddenDialog.close());
+      }
+      hiddenDialog.addEventListener("click", (event) => {
+        if (event.target === hiddenDialog) hiddenDialog.close();
+      });
+
+      hiddenDialog.addEventListener("click", async (event) => {
+        const btn = event.target.closest(".unhide-booking-trigger");
+        if (!btn || btn.disabled) return;
+        const bookingId = btn.dataset.bookingId;
+        const row = btn.closest("[data-hidden-booking-id]");
+        btn.disabled = true;
+
+        try {
+          const res = await fetch("/bookings/" + bookingId + "/unhide?_method=PATCH", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-Live-Action": "1",
+              Accept: "application/json",
+            },
+          });
+          const data = await res.json();
+          if (res.ok && data && data.ok) {
+            if (row) row.remove();
+            const remaining = hiddenListEl
+              ? hiddenListEl.querySelectorAll("[data-hidden-booking-id]").length
+              : 0;
+            if (hiddenBadge) {
+              hiddenBadge.textContent = String(remaining);
+              hiddenBadge.hidden = remaining === 0;
+            }
+            if (remaining === 0 && hiddenListEl) {
+              hiddenListEl.innerHTML =
+                '<p class="text-muted text-center py-4 mb-0">No hidden bookings.</p>';
+            }
+            if (typeof window.clearWanderlustTabCache === "function") {
+              window.clearWanderlustTabCache("/bookings");
+              window.clearWanderlustTabCache("/account");
+            }
+            showAccountToast("Restored to your bookings!");
+          } else {
+            btn.disabled = false;
+            showAccountToast((data && data.message) || "Unable to unhide booking.");
+          }
+        } catch (err) {
+          btn.disabled = false;
+          showAccountToast("Network error. Please retry.");
+        }
+      });
+    }
   })();
 </script>
 

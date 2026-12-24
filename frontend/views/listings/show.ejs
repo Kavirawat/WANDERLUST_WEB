@@ -5,9 +5,10 @@
 `) %>
 <%
   const bookedRanges = typeof upcomingBookings !== "undefined" ? upcomingBookings : [];
-  const todayIso = new Date().toISOString().split("T")[0];
-  const tomorrowDate = new Date(Date.now() + 86400000);
-  const tomorrowIso = tomorrowDate.toISOString().split("T")[0];
+  const nowIst = new Date(Date.now() + 330 * 60 * 1000);
+  const todayIso = nowIst.toISOString().split("T")[0];
+  const tomorrowIst = new Date(nowIst.getTime() + 86400000);
+  const tomorrowIso = tomorrowIst.toISOString().split("T")[0];
   const nightlyPrice = Number(listing.price) || 0;
   const reviewCount = listing.reviews ? listing.reviews.length : 0;
   const avgRating = reviewCount
@@ -150,7 +151,12 @@
         </form>
       </div>
 
-      <section id="yourListingBookings" class="host-bookings-panel mb-4" aria-label="Guest bookings for your hotel">
+      <section
+        id="yourListingBookings"
+        class="host-bookings-panel mb-4"
+        aria-label="Guest bookings for your hotel"
+        data-listing-bookings-id="<%= listing.id %>"
+      >
         <div class="d-flex align-items-center justify-content-between mb-3">
           <h2 class="h5 fw-bold mb-0">Your Bookings</h2>
           <a href="/bookings?view=host" class="small text-decoration-none">View all</a>
@@ -161,20 +167,25 @@
         <% } else { %>
         <div class="d-flex flex-column gap-2">
           <% for (let hb of hostBookings) { %>
-          <div class="host-booking-row">
+          <%
+            const hbPhone = (hb.guestPhone || (hb.user && hb.user.phone) || "").trim();
+            const hbIcon = hb.status === "confirmed" ? "fa-solid fa-circle-check" : hb.status === "cancelled" ? "fa-solid fa-circle-xmark" : "fa-regular fa-clock";
+            const hbLabel = hb.status === "confirmed" ? "Confirmed" : hb.status === "cancelled" ? "Cancelled" : "Pending";
+          %>
+          <div class="host-booking-row" data-host-booking-id="<%= hb._id %>" data-booking-status="<%= hb.status %>" data-call-phone="<%= hbPhone %>">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
               <div>
                 <strong><%= hb.user ? (hb.user.fullName || "@" + hb.user.username) : "Guest" %></strong>
                 <% if (hb.user && hb.user.email) { %>
                 <span class="text-muted small ms-1">&middot; <%= hb.user.email %></span>
                 <% } %>
-                <% if (hb.user && hb.user.phone) { %>
-                <div class="text-muted small">Phone: <%= hb.user.phone %></div>
+                <% if (hbPhone) { %>
+                <div class="text-muted small">Phone: <%= hbPhone %></div>
                 <% } %>
               </div>
-              <span class="booking-status booking-status--<%= hb.status %>">
-                <i class="fa-solid <%= hb.status === 'confirmed' ? 'fa-circle-check' : 'fa-circle-xmark' %>" aria-hidden="true"></i>
-                <%= hb.status === "confirmed" ? "Confirmed" : "Cancelled" %>
+              <span class="booking-status booking-status--<%= hb.status %>" data-booking-status-badge>
+                <i class="<%= hbIcon %>" aria-hidden="true"></i>
+                <span data-booking-status-text><%= hbLabel %></span>
               </span>
             </div>
             <div class="small text-muted mt-1 d-flex flex-wrap gap-3">
@@ -185,17 +196,145 @@
               </span>
               <span><%= hb.nights %> <%= hb.nights === 1 ? "night" : "nights" %> &middot; <%= hb.guests %> <%= hb.guests === 1 ? "guest" : "guests" %></span>
               <span class="price fw-semibold text-dark">&#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></span>
+              <span class="booking-pay-tag <%= hb.paymentStatus === 'paid' ? 'booking-pay-tag--paid' : '' %>">
+                <%= hb.paymentMethod === "upi" ? "Paid via UPI" : hb.paymentMethod === "card" ? "Paid via Card" : "Pay at Hotel" %>
+              </span>
             </div>
-            <% if (hb.status === "confirmed") { %>
-            <form action="/bookings/<%= hb._id %>/cancel?_method=PATCH" method="POST" class="mt-2">
-              <button type="submit" class="btn btn-sm btn-outline-danger">Cancel booking</button>
-            </form>
-            <% } %>
+            <div class="booking-actions-row mt-2">
+              <% if (hb.status === "pending") { %>
+              <button
+                type="button"
+                class="btn btn-sm booking-accept-btn host-accept-trigger"
+                data-booking-id="<%= hb._id %>"
+              >
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <span>Accept Booking</span>
+              </button>
+              <% } %>
+              <a
+                href="<%= hbPhone ? 'tel:' + hbPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
+                class="btn btn-sm booking-call-btn"
+                data-call-action
+                data-phone="<%= hbPhone %>"
+                aria-label="Call Guest"
+                <%= hb.status === "confirmed" ? "" : "hidden" %>
+              >
+                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                <span>Call Guest</span>
+              </a>
+            </div>
           </div>
           <% } %>
         </div>
         <% } %>
       </section>
+      <script>
+        (function initShowHostLiveBookings() {
+          const panel = document.getElementById("yourListingBookings");
+          if (!panel) return;
+          const listingId = panel.dataset.listingBookingsId;
+          const toast = document.getElementById("detailToast");
+          let toastTimer = null;
+
+          function showNotice(msg) {
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.hidden = false;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+          }
+
+          function updateRow(row, status, phone) {
+            row.dataset.bookingStatus = status;
+            const badge = row.querySelector("[data-booking-status-badge]");
+            const text = row.querySelector("[data-booking-status-text]");
+            if (badge) {
+              badge.className = "booking-status booking-status--" + status;
+              const icon = badge.querySelector("i");
+              if (icon) {
+                icon.className = status === "confirmed" ? "fa-solid fa-circle-check" : status === "cancelled" ? "fa-solid fa-circle-xmark" : "fa-regular fa-clock";
+              }
+              if (text) {
+                text.textContent = status === "confirmed" ? "Confirmed" : status === "cancelled" ? "Cancelled" : "Pending";
+              }
+            }
+            const acceptBtn = row.querySelector(".host-accept-trigger");
+            if (acceptBtn && status !== "pending") acceptBtn.remove();
+            const callLink = row.querySelector("[data-call-action]");
+            if (callLink) {
+              const p = String(phone || callLink.dataset.phone || row.dataset.callPhone || "").trim();
+              if (p) {
+                callLink.dataset.phone = p;
+                row.dataset.callPhone = p;
+                callLink.setAttribute("href", "tel:" + p.replace(/[^+\d]/g, ""));
+              }
+              callLink.hidden = status !== "confirmed";
+            }
+          }
+
+          panel.addEventListener("click", (e) => {
+            const callBtn = e.target.closest("[data-call-action]");
+            if (callBtn && !(callBtn.dataset.phone || "").trim()) {
+              e.preventDefault();
+              showNotice("Guest has not added a phone number yet.");
+            }
+          });
+
+          panel.addEventListener("click", async (e) => {
+            const btn = e.target.closest(".host-accept-trigger");
+            if (!btn || btn.disabled) return;
+            const id = btn.dataset.bookingId;
+            const row = btn.closest("[data-host-booking-id]");
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Accepting...</span>';
+            try {
+              const res = await fetch("/bookings/" + id + "/accept?_method=PATCH", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest", "X-Live-Action": "1", Accept: "application/json" }
+              });
+              const data = await res.json();
+              if (res.ok && data && data.ok) {
+                if (row) updateRow(row, "confirmed", data.booking && data.booking.phone);
+                showNotice("Booking accepted and confirmed!");
+              } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Accept Booking</span>';
+                showNotice((data && data.message) || "Unable to accept booking.");
+              }
+            } catch (err) {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Accept Booking</span>';
+            }
+          });
+
+          async function pollHostPanel() {
+            if (!document.body.contains(panel)) return;
+            if (document.visibilityState === "visible" && listingId) {
+              try {
+                const res = await fetch("/bookings/live?listingId=" + encodeURIComponent(listingId), {
+                  credentials: "same-origin",
+                  cache: "no-store",
+                  headers: { "X-Live-Action": "1", Accept: "application/json" }
+                });
+                if (res.ok) {
+                  const data = await res.json();
+                  if (data && data.ok && Array.isArray(data.items)) {
+                    for (const item of data.items) {
+                      const row = panel.querySelector('[data-host-booking-id="' + item.id + '"]');
+                      if (row && row.dataset.bookingStatus !== item.status) {
+                        updateRow(row, item.status, item.phone);
+                      }
+                    }
+                  }
+                }
+              } catch (err) {}
+            }
+            setTimeout(pollHostPanel, 3000);
+          }
+          setTimeout(pollHostPanel, 3000);
+        })();
+      </script>
       <% } %>
     </div>
 
@@ -215,6 +354,7 @@
           novalidate
           id="bookingForm"
           data-price="<%= nightlyPrice %>"
+          data-booked='<%- JSON.stringify(bookedRanges.map((r) => ({ checkIn: new Date(r.checkIn).toISOString().split("T")[0], checkOut: new Date(r.checkOut).toISOString().split("T")[0] }))) %>'
         >
           <div class="booking-date-grid">
             <div class="booking-field">
@@ -252,6 +392,93 @@
             </select>
           </div>
 
+          <div class="booking-field mt-3">
+            <label for="bookingPhone" class="booking-label">Phone Number</label>
+            <input
+              type="tel"
+              id="bookingPhone"
+              name="booking[guestPhone]"
+              class="form-control"
+              placeholder="+91 98765 43210"
+              value="<%= currUser && currUser.phone ? currUser.phone : '' %>"
+            />
+          </div>
+
+          <div class="booking-field mt-3">
+            <span class="booking-label">Payment Option</span>
+            <div class="booking-pay-grid" role="radiogroup" aria-label="Payment method">
+              <label class="booking-pay-option">
+                <input type="radio" name="booking[paymentMethod]" value="upi" />
+                <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                <span>UPI</span>
+              </label>
+              <label class="booking-pay-option">
+                <input type="radio" name="booking[paymentMethod]" value="card" />
+                <i class="fa-regular fa-credit-card" aria-hidden="true"></i>
+                <span>Card</span>
+              </label>
+              <label class="booking-pay-option">
+                <input type="radio" name="booking[paymentMethod]" value="pay_at_hotel" checked />
+                <i class="fa-solid fa-wallet" aria-hidden="true"></i>
+                <span>Pay at Hotel</span>
+              </label>
+            </div>
+
+            <div class="booking-pay-panel mt-2" id="bookingUpiPanel" hidden>
+              <label for="bookingUpiId" class="booking-label mb-1">UPI ID</label>
+              <input
+                type="text"
+                id="bookingUpiId"
+                name="booking[upiId]"
+                class="form-control form-control-sm"
+                placeholder="yourname@upi"
+              />
+            </div>
+
+            <div class="booking-pay-panel mt-2" id="bookingCardPanel" hidden>
+              <label for="bookingCardInput" class="booking-label mb-1">Card Number</label>
+              <input
+                type="text"
+                id="bookingCardInput"
+                class="form-control form-control-sm mb-2"
+                inputmode="numeric"
+                maxlength="19"
+                placeholder="1234 5678 9012 3456"
+                autocomplete="cc-number"
+              />
+              <input type="hidden" id="bookingCardLast4" name="booking[cardLast4]" value="" />
+              <div class="booking-card-mini-grid">
+                <input
+                  type="text"
+                  id="bookingCardExp"
+                  class="form-control form-control-sm"
+                  placeholder="MM / YY"
+                  maxlength="7"
+                  autocomplete="cc-exp"
+                />
+                <input
+                  type="password"
+                  id="bookingCardCvv"
+                  class="form-control form-control-sm"
+                  placeholder="CVV"
+                  maxlength="4"
+                  inputmode="numeric"
+                  autocomplete="cc-csc"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="booking-availability booking-availability--available mt-3"
+            id="bookingAvailabilityBanner"
+            role="status"
+            aria-live="polite"
+          >
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span id="bookingAvailabilityText">Available for selected dates</span>
+          </div>
+
           <div class="booking-summary" id="bookingSummary">
             <div class="booking-summary-row">
               <span id="bookingNightsLabel">&#8377;<%= nightlyPrice.toLocaleString("en-IN") %> &times; 1 night</span>
@@ -280,7 +507,7 @@
 
         <% if (bookedRanges.length > 0) { %>
         <div class="booking-reserved-list mt-3">
-          <p class="booking-reserved-label">Already reserved dates</p>
+          <p class="booking-reserved-label">Already Booked Dates (Not Available)</p>
           <ul>
             <% for (let range of bookedRanges) { %>
             <li>
@@ -374,6 +601,13 @@
     if (!form) return;
 
     const pricePerNight = Number(form.dataset.price) || 0;
+    let bookedList = [];
+    try {
+      bookedList = JSON.parse(form.dataset.booked || "[]");
+    } catch (e) {
+      bookedList = [];
+    }
+
     const checkInInput = document.getElementById("bookingCheckIn");
     const checkOutInput = document.getElementById("bookingCheckOut");
     const nightsLabel = document.getElementById("bookingNightsLabel");
@@ -381,26 +615,58 @@
     const taxTotalEl = document.getElementById("bookingTaxTotal");
     const grandTotalEl = document.getElementById("bookingGrandTotal");
     const submitBtn = document.getElementById("bookingSubmitBtn");
+    const availBanner = document.getElementById("bookingAvailabilityBanner");
+    const availText = document.getElementById("bookingAvailabilityText");
+
+    function toLocalIso(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + day;
+    }
+
+    function addDaysIso(isoStr, days) {
+      const parts = isoStr.split("-").map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2] + days);
+      return toLocalIso(dt);
+    }
+
+    const localTodayIso = toLocalIso(new Date());
+    checkInInput.min = localTodayIso;
+    if (!checkInInput.value || checkInInput.value < localTodayIso) {
+      checkInInput.value = localTodayIso;
+    }
 
     function formatInr(amount) {
       return "\u20B9" + amount.toLocaleString("en-IN");
     }
 
-    function updateSummary() {
-      const checkIn = new Date(checkInInput.value);
-      const nextDay = new Date(checkIn.getTime() + 86400000);
-      if (!Number.isNaN(nextDay.getTime())) {
-        const minCheckOut = nextDay.toISOString().split("T")[0];
-        checkOutInput.min = minCheckOut;
-        if (checkOutInput.value && checkOutInput.value <= checkInInput.value) {
-          checkOutInput.value = minCheckOut;
+    function hasBookingConflict(inIso, outIso) {
+      for (const r of bookedList) {
+        if (!r || !r.checkIn || !r.checkOut) continue;
+        if (inIso < r.checkOut && outIso > r.checkIn) {
+          return true;
         }
       }
+      return false;
+    }
 
-      const checkOut = new Date(checkOutInput.value);
+    function updateSummary() {
+      if (!checkInInput.value || checkInInput.value < localTodayIso) {
+        checkInInput.value = localTodayIso;
+      }
+      const minCheckOut = addDaysIso(checkInInput.value, 1);
+      checkOutInput.min = minCheckOut;
+      if (!checkOutInput.value || checkOutInput.value <= checkInInput.value) {
+        checkOutInput.value = minCheckOut;
+      }
+
+      const checkIn = new Date(checkInInput.value + "T00:00:00");
+      const checkOut = new Date(checkOutInput.value + "T00:00:00");
       const diffDays = Math.round((checkOut - checkIn) / 86400000);
       const valid = !Number.isNaN(diffDays) && diffDays >= 1;
       const nights = valid ? diffDays : 1;
+      const conflict = valid && hasBookingConflict(checkInInput.value, checkOutInput.value);
 
       const base = nights * pricePerNight;
       const tax = Math.round(base * 0.18);
@@ -412,14 +678,68 @@
       taxTotalEl.textContent = formatInr(tax);
       grandTotalEl.textContent = formatInr(total);
 
+      if (availBanner && availText) {
+        const icon = availBanner.querySelector("i");
+        if (conflict) {
+          availBanner.className = "booking-availability booking-availability--unavailable mt-3";
+          if (icon) icon.className = "fa-solid fa-circle-xmark";
+          availText.textContent = "Not Available \u2014 Already booked for these dates";
+        } else {
+          availBanner.className = "booking-availability booking-availability--available mt-3";
+          if (icon) icon.className = "fa-solid fa-circle-check";
+          availText.textContent = "Available for selected dates";
+        }
+      }
+
       if (submitBtn) {
-        submitBtn.disabled = !valid;
+        submitBtn.disabled = !valid || conflict;
+        const selectedPayEl = form.querySelector('input[name="booking[paymentMethod]"]:checked');
+        const payMethod = selectedPayEl ? selectedPayEl.value : "pay_at_hotel";
+        if (conflict) {
+          submitBtn.textContent = "Already Booked (Not Available)";
+        } else if (payMethod === "upi" || payMethod === "card") {
+          submitBtn.textContent = "Pay " + formatInr(total) + " & Reserve";
+        } else {
+          submitBtn.textContent = "Reserve Stay";
+        }
       }
     }
 
+    const upiPanel = document.getElementById("bookingUpiPanel");
+    const cardPanel = document.getElementById("bookingCardPanel");
+    const upiInput = document.getElementById("bookingUpiId");
+    const cardInput = document.getElementById("bookingCardInput");
+    const cardLast4Input = document.getElementById("bookingCardLast4");
+    const cardExpInput = document.getElementById("bookingCardExp");
+    const cardCvvInput = document.getElementById("bookingCardCvv");
+
+    function syncPaymentPanels() {
+      const selected = form.querySelector('input[name="booking[paymentMethod]"]:checked');
+      const method = selected ? selected.value : "pay_at_hotel";
+      if (upiPanel) upiPanel.hidden = method !== "upi";
+      if (cardPanel) cardPanel.hidden = method !== "card";
+      if (upiInput) upiInput.required = method === "upi";
+      if (cardInput) cardInput.required = method === "card";
+      if (cardExpInput) cardExpInput.required = method === "card";
+      if (cardCvvInput) cardCvvInput.required = method === "card";
+      updateSummary();
+    }
+
+    if (cardInput && cardLast4Input) {
+      cardInput.addEventListener("input", () => {
+        const digits = cardInput.value.replace(/\D/g, "").slice(0, 16);
+        cardInput.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+        cardLast4Input.value = digits.slice(-4);
+      });
+    }
+
+    form.querySelectorAll('input[name="booking[paymentMethod]"]').forEach((radio) => {
+      radio.addEventListener("change", syncPaymentPanels);
+    });
+
     checkInInput.addEventListener("change", updateSummary);
     checkOutInput.addEventListener("change", updateSummary);
-    updateSummary();
+    syncPaymentPanels();
   })();
 
   (function initDetailMoreMenu() {

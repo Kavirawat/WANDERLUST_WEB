@@ -15,7 +15,7 @@ const notificationSchema = new Schema(
     },
     type: {
       type: String,
-      enum: ["new_hotel", "new_booking", "booking_cancelled"],
+      enum: ["new_hotel", "new_booking", "booking_confirmed", "booking_cancelled"],
       required: true,
     },
     title: {

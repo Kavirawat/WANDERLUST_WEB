@@ -54,13 +54,47 @@ module.exports.notifyOwnerForNewBooking = async (booking, hotel, guestUser) => {
       recipient: hotel.owner,
       sender: guestUser ? guestUser._id : undefined,
       type: "new_booking",
-      title: "New Hotel Booking",
-      message: `${guestName} booked "${hotel.title}" (${checkInStr} – ${checkOutStr}, ${booking.nights} ${booking.nights === 1 ? "night" : "nights"}, ₹${booking.totalPrice.toLocaleString("en-IN")}).`,
+      title: "New Booking Request",
+      message: `${guestName} requested "${hotel.title}" (${checkInStr} – ${checkOutStr}, ${booking.nights} ${booking.nights === 1 ? "night" : "nights"}, ₹${booking.totalPrice.toLocaleString("en-IN")}). Accept to confirm.`,
       link: "/bookings?view=host",
       isRead: false,
     });
   } catch (err) {
     console.log("Owner booking notification error:", err.message);
+  }
+};
+
+module.exports.notifyGuestForAcceptedBooking = async (
+  booking,
+  hotel,
+  ownerUser
+) => {
+  try {
+    if (!booking || !booking.user || !hotel) return;
+
+    const ownerName = ownerUser
+      ? ownerUser.fullName || "@" + ownerUser.username
+      : "The host";
+    const checkInStr = new Date(booking.checkIn).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    });
+    const checkOutStr = new Date(booking.checkOut).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    });
+
+    await Notification.create({
+      recipient: booking.user,
+      sender: ownerUser ? ownerUser._id : undefined,
+      type: "booking_confirmed",
+      title: "Booking Confirmed",
+      message: `${ownerName} accepted your booking for "${hotel.title}" (${checkInStr} – ${checkOutStr}). You can now call the host from My Bookings.`,
+      link: "/bookings",
+      isRead: false,
+    });
+  } catch (err) {
+    console.log("Guest confirmation notification error:", err.message);
   }
 };
 

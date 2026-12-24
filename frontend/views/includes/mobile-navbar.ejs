@@ -272,8 +272,122 @@
       new ResizeObserver(scheduleLayout).observe(dock);
     }
 
-    // Smooth zero-flash PJAX tab swap: old icon drops down, new icon lifts into orb, content swaps in place
-    let navAbort = null;
+    // Instant 0ms mobile tab switching with prefetch cache + stale-while-revalidate
+    const tabCache = new Map();
+    const inflightFetches = new Map();
+    let activeSwapSeq = 0;
+
+    function normKey(urlStr) {
+      try {
+        const u = new URL(urlStr, window.location.origin);
+        return u.pathname + u.search;
+      } catch (e) {
+        return urlStr;
+      }
+    }
+
+    function saveCurrentToCache() {
+      const shell = document.getElementById("appShellContent");
+      if (!shell) return;
+      const key = normKey(window.location.href);
+      // Do not cache pages with active flash banners or loading skeleton
+      if (shell.querySelector("#wlFlashStack") || shell.querySelector(".wl-wake-shell")) return;
+      tabCache.set(key, {
+        html: shell.innerHTML,
+        title: document.title,
+        url: window.location.href,
+        ts: Date.now(),
+      });
+    }
+
+    window.clearWanderlustTabCache = function (keyPrefix) {
+      if (!keyPrefix) {
+        tabCache.clear();
+        return;
+      }
+      for (const k of tabCache.keys()) {
+        if (k.startsWith(keyPrefix)) tabCache.delete(k);
+      }
+    };
+
+    // Invalidate relevant tab caches when saving/submitting forms
+    document.addEventListener("click", (e) => {
+      if (e.target.closest(".mobile-card-heart, #detailSaveBtn")) {
+        window.clearWanderlustTabCache("/saved");
+        window.clearWanderlustTabCache("/listings");
+      }
+    });
+    document.addEventListener("submit", () => {
+      tabCache.clear();
+    });
+
+    function fetchTabPayload(targetHref) {
+      const key = normKey(targetHref);
+      if (inflightFetches.has(key)) return inflightFetches.get(key);
+
+      const p = fetch(targetHref, {
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "mobile-tab-nav" },
+      })
+        .then(async (res) => {
+          if (!res.ok) return null;
+          const html = await res.text();
+          const parser = new DOMParser();
+          const nextDoc = parser.parseFromString(html, "text/html");
+          const nextShell = nextDoc.getElementById("appShellContent");
+          if (!nextShell || nextShell.querySelector(".wl-wake-shell")) return null;
+          const entry = {
+            html: nextShell.innerHTML,
+            title: nextDoc.title || "WanderLust",
+            url: res.url || targetHref,
+            ts: Date.now(),
+          };
+          tabCache.set(key, entry);
+          return entry;
+        })
+        .catch(() => null)
+        .finally(() => {
+          inflightFetches.delete(key);
+        });
+
+      inflightFetches.set(key, p);
+      return p;
+    }
+
+    function mountShellHtml(entry, pushHistory) {
+      const shell = document.getElementById("appShellContent");
+      if (!shell || !entry) return;
+
+      window.scrollTo({ top: 0, behavior: "auto" });
+      shell.innerHTML = entry.html;
+      if (entry.title) document.title = entry.title;
+      if (pushHistory) {
+        window.history.pushState({ pjax: true }, "", entry.url);
+      }
+
+      shell.querySelectorAll("script").forEach((oldScript) => {
+        const newScript = document.createElement("script");
+        Array.from(oldScript.attributes).forEach((attr) =>
+          newScript.setAttribute(attr.name, attr.value)
+        );
+        newScript.textContent = oldScript.textContent;
+        oldScript.replaceWith(newScript);
+      });
+
+      if (typeof window.initWanderlustPage === "function") {
+        window.initWanderlustPage();
+      }
+    }
+
+    function renderInstantSkeleton(shell) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      shell.innerHTML =
+        '<div class="container wl-tab-skel-wrap" aria-busy="true">' +
+        '  <div class="wl-skel-line wl-skel-line--title wl-shimmer mb-3"></div>' +
+        '  <div class="wl-skel-card mb-3"><div class="wl-skel-img wl-shimmer"></div><div class="wl-skel-line wl-skel-line--title wl-shimmer"></div><div class="wl-skel-line wl-skel-line--sub wl-shimmer"></div></div>' +
+        '  <div class="wl-skel-card"><div class="wl-skel-img wl-shimmer"></div><div class="wl-skel-line wl-skel-line--title wl-shimmer"></div></div>' +
+        "</div>";
+    }
 
     async function swapPageInPlace(targetHref) {
       const shell = document.getElementById("appShellContent");
@@ -282,52 +396,41 @@
         return;
       }
 
-      if (navAbort) navAbort.abort();
-      navAbort = new AbortController();
+      const seq = ++activeSwapSeq;
+      const key = normKey(targetHref);
+      const cached = tabCache.get(key);
 
-      try {
-        const res = await fetch(targetHref, {
-          credentials: "same-origin",
-          signal: navAbort.signal,
-          headers: { "X-Requested-With": "mobile-tab-nav" },
-        });
-        if (!res.ok) {
-          window.location.assign(targetHref);
-          return;
-        }
-        const html = await res.text();
-        const parser = new DOMParser();
-        const nextDoc = parser.parseFromString(html, "text/html");
-        const nextShell = nextDoc.getElementById("appShellContent");
-        if (!nextShell) {
-          window.location.assign(res.url || targetHref);
-          return;
-        }
+      if (cached) {
+        // 0ms INSTANT swap from cache — zero lag!
+        mountShellHtml(cached, true);
 
-        // Swap only the content shell; keep head, CSS, and bottom navbar mounted (ZERO screen flash!)
-        window.scrollTo({ top: 0, behavior: "auto" });
-        shell.innerHTML = nextShell.innerHTML;
-        if (nextDoc.title) document.title = nextDoc.title;
-        window.history.pushState({ pjax: true }, "", res.url || targetHref);
-
-        // Re-execute inline scripts inside the swapped content
-        shell.querySelectorAll("script").forEach((oldScript) => {
-          const newScript = document.createElement("script");
-          Array.from(oldScript.attributes).forEach((attr) =>
-            newScript.setAttribute(attr.name, attr.value)
-          );
-          newScript.textContent = oldScript.textContent;
-          oldScript.replaceWith(newScript);
-        });
-
-        // Re-bind shared page scripts (Bootstrap validation, tax toggle)
-        if (typeof window.initWanderlustPage === "function") {
-          window.initWanderlustPage();
+        // Silently refresh dynamic tabs in background if stale (>10s)
+        const age = Date.now() - cached.ts;
+        const alwaysFresh = key.startsWith("/saved") || key.startsWith("/bookings") || key.startsWith("/account");
+        if (age > 10000 || alwaysFresh) {
+          fetchTabPayload(targetHref).then((fresh) => {
+            if (seq !== activeSwapSeq || !fresh) return;
+            if (normKey(window.location.href) !== normKey(fresh.url)) return;
+            // Don't interrupt if user is typing in a form field or has an open dialog
+            const activeTag = document.activeElement ? document.activeElement.tagName : "";
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+            if (document.querySelector("dialog[open]")) return;
+            if (fresh.html !== cached.html) {
+              mountShellHtml(fresh, false);
+            }
+          });
         }
-      } catch (err) {
-        if (err && err.name !== "AbortError") {
-          window.location.assign(targetHref);
-        }
+        return;
+      }
+
+      // Not cached yet: immediately show smooth skeleton (never freeze on old screen!)
+      renderInstantSkeleton(shell);
+      const entry = await fetchTabPayload(targetHref);
+      if (seq !== activeSwapSeq) return;
+      if (entry) {
+        mountShellHtml(entry, true);
+      } else {
+        window.location.assign(targetHref);
       }
     }
 
@@ -336,7 +439,38 @@
     });
 
     const tabs = dock.querySelectorAll("a.cn-tab");
+
+    // Save current page & silently prefetch the other 4 mobile tabs when mobile viewport is active
+    saveCurrentToCache();
+    function prefetchOtherTabs() {
+      if (!window.matchMedia("(max-width: 767px)").matches) return;
+      const curKey = normKey(window.location.href);
+      tabs.forEach((link) => {
+        const k = normKey(link.href);
+        if (k !== curKey && !tabCache.has(k)) {
+          fetchTabPayload(link.href);
+        }
+      });
+    }
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(prefetchOtherTabs, { timeout: 1200 });
+    } else {
+      setTimeout(prefetchOtherTabs, 500);
+    }
+
     tabs.forEach((link) => {
+      // Pre-warm on touchstart/pointerdown (~100ms before click fires!)
+      link.addEventListener(
+        "pointerdown",
+        () => {
+          const k = normKey(link.href);
+          if (!link.classList.contains("is-active") && !tabCache.has(k)) {
+            fetchTabPayload(link.href);
+          }
+        },
+        { passive: true }
+      );
+
       link.addEventListener("click", (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -350,6 +484,7 @@
         }
 
         event.preventDefault();
+        saveCurrentToCache();
         const targetTab = link.dataset.tab || "home";
         const targetHref = link.href;
 
@@ -370,7 +505,7 @@
           orbIcon.classList.add("is-popping");
         }
 
-        // 3. Slide notch + orb smoothly AND fetch/swap page in parallel (zero flash!)
+        // 3. Slide notch + orb smoothly AND swap screen instantly (0ms when prefetched!)
         animateTo(measureTabCx(link));
         swapPageInPlace(targetHref);
       });

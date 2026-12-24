@@ -1,30 +1,42 @@
-<% if(success && success.length){ %>
-<div
-  class="alert alert-success alert-dismissible fade show col-6 offset-3 mt-2"
-  role="alert"
->
-  <%= success %>
-  <button
-    type="button"
-    class="btn-close"
-    data-bs-dismiss="alert"
-    aria-label="Close"
-  ></button>
-</div>
-<% } %>
+<% if ((success && success.length) || (error && error.length)) { %>
+<div class="wl-flash-stack" id="wlFlashStack" aria-live="polite">
+  <% if (success && success.length) { %>
+  <div class="alert alert-success alert-dismissible fade show wl-flash-toast" role="alert">
+    <i class="fa-solid fa-circle-check wl-flash-icon" aria-hidden="true"></i>
+    <span class="wl-flash-msg"><%= success %></span>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="alert"
+      aria-label="Close"
+    ></button>
+  </div>
+  <% } %>
 
-
-<% if(error && error.length){ %>
-<div
-  class="alert alert-danger alert-dismissible fade show col-6 offset-3 mt-2"
-  role="alert"
->
-  <%= error %>
-  <button
-    type="button"
-    class="btn-close"
-    data-bs-dismiss="alert"
-    aria-label="Close"
-  ></button>
+  <% if (error && error.length) { %>
+  <div class="alert alert-danger alert-dismissible fade show wl-flash-toast" role="alert">
+    <i class="fa-solid fa-circle-exclamation wl-flash-icon" aria-hidden="true"></i>
+    <span class="wl-flash-msg"><%= error %></span>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="alert"
+      aria-label="Close"
+    ></button>
+  </div>
+  <% } %>
 </div>
+<script>
+  (function initFlashAutoDismiss() {
+    const stack = document.getElementById("wlFlashStack");
+    if (!stack) return;
+    setTimeout(() => {
+      if (!document.body.contains(stack)) return;
+      stack.classList.add("is-hiding");
+      setTimeout(() => {
+        if (stack.parentNode) stack.remove();
+      }, 280);
+    }, 4000);
+  })();
+</script>
 <% } %>

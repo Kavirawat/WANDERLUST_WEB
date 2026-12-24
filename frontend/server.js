@@ -179,6 +179,7 @@ app.use((req, res) => {
     "content-type",
     "content-length",
     "x-requested-with",
+    "x-live-action",
     "user-agent",
   ];
 

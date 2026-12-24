@@ -41,5 +41,12 @@ module.exports.bookingSchema = Joi.object({
     checkIn: Joi.date().iso().required(),
     checkOut: Joi.date().iso().greater(Joi.ref("checkIn")).required(),
     guests: Joi.number().integer().min(1).max(16).required(),
+    guestPhone: Joi.string().trim().max(30).allow("", null).optional(),
+    paymentMethod: Joi.string()
+      .valid("pay_at_hotel", "upi", "card")
+      .default("pay_at_hotel")
+      .optional(),
+    upiId: Joi.string().trim().max(100).allow("", null).optional(),
+    cardLast4: Joi.string().trim().max(8).allow("", null).optional(),
   }).required(),
 });

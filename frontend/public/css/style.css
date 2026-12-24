@@ -1918,6 +1918,11 @@ body {
   font-weight: 600;
 }
 
+.booking-status--pending {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
 .booking-status--confirmed {
   background-color: #e8f5e9;
   color: #1b5e20;
@@ -1926,6 +1931,59 @@ body {
 .booking-status--cancelled {
   background-color: #fdecea;
   color: #8c1d18;
+}
+
+.booking-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.booking-accept-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 16px !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background-color: #16a34a !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  transition: background-color 150ms ease-out;
+}
+
+.booking-accept-btn:hover {
+  background-color: #15803d !important;
+  color: #ffffff !important;
+}
+
+.booking-call-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 16px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(22, 163, 74, 0.35) !important;
+  background-color: #ecfdf5 !important;
+  color: #15803d !important;
+  font-weight: 600 !important;
+  text-decoration: none;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.booking-call-btn:hover {
+  background-color: #16a34a !important;
+  border-color: #16a34a !important;
+  color: #ffffff !important;
+}
+
+.booking-call-btn[hidden] {
+  display: none !important;
 }
 
 .booking-dialog {
@@ -3544,6 +3602,11 @@ html[data-theme="dark"] .saved-heart-btn.is-saved {
   color: #fe424d !important;
 }
 
+html[data-theme="dark"] .booking-status--pending {
+  background-color: rgba(245, 158, 11, 0.2) !important;
+  color: #fcd34d !important;
+}
+
 html[data-theme="dark"] .booking-status--confirmed {
   background-color: rgba(34, 197, 94, 0.18) !important;
   color: #86efac !important;
@@ -3552,6 +3615,18 @@ html[data-theme="dark"] .booking-status--confirmed {
 html[data-theme="dark"] .booking-status--cancelled {
   background-color: rgba(239, 68, 68, 0.18) !important;
   color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .booking-call-btn {
+  background-color: rgba(22, 163, 74, 0.18) !important;
+  border-color: rgba(34, 197, 94, 0.4) !important;
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .booking-call-btn:hover {
+  background-color: #16a34a !important;
+  border-color: #16a34a !important;
+  color: #ffffff !important;
 }
 
 html[data-theme="dark"] .booking-summary,
@@ -3952,7 +4027,324 @@ html[data-theme="dark"] .wl-shimmer {
 
 @media (prefers-reduced-motion: reduce) {
   .wl-wake-dot,
-  .wl-shimmer {
+  .wl-shimmer,
+  .wl-flash-stack {
     animation: none;
   }
+}
+
+/* Fixed Top Flash Popups (Login / Logout / Actions — always above navbar & hero banner) */
+.wl-flash-stack {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2050;
+  width: min(520px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  animation: wlFlashDrop 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 260ms ease-out, transform 260ms ease-out;
+}
+
+.wl-flash-stack.is-hiding {
+  opacity: 0;
+  transform: translate(-50%, -14px);
+}
+
+@keyframes wlFlashDrop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -18px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.wl-flash-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 !important;
+  padding: 12px 42px 12px 16px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.wl-flash-toast .btn-close {
+  top: 50% !important;
+  transform: translateY(-50%);
+  padding: 0.6rem !important;
+}
+
+.wl-flash-icon {
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.wl-flash-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Booking Date Availability Pill */
+.booking-availability {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.booking-availability--available {
+  background-color: #ecfdf5;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  color: #15803d;
+}
+
+.booking-availability--unavailable {
+  background-color: #fef2f2;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #b91c1c;
+}
+
+.booking-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+html[data-theme="dark"] .booking-availability--available {
+  background-color: rgba(22, 163, 74, 0.18);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .booking-availability--unavailable {
+  background-color: rgba(220, 38, 38, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .wl-flash-toast {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.wl-tab-skel-wrap {
+  padding-top: 20px;
+  padding-bottom: 32px;
+}
+
+/* Booking Payment Method Selector & Paid Tag */
+.booking-pay-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.booking-pay-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 58px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background-color: #ffffff;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.booking-pay-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.booking-pay-option i {
+  font-size: 0.95rem;
+}
+
+.booking-pay-option:has(input:checked) {
+  border-color: #fe424d;
+  background-color: #fff1f2;
+  color: #fe424d;
+}
+
+.booking-pay-panel {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: #f8f7f5;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.booking-pay-panel[hidden] {
+  display: none !important;
+}
+
+.booking-card-mini-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.booking-pay-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+.booking-pay-tag--paid {
+  background-color: #ecfdf5;
+  color: #15803d;
+}
+
+html[data-theme="dark"] .booking-pay-option {
+  background-color: #20242e;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .booking-pay-option:has(input:checked) {
+  background-color: rgba(254, 66, 77, 0.18);
+  border-color: #fe424d;
+  color: #ff8a90;
+}
+
+html[data-theme="dark"] .booking-pay-panel {
+  background-color: #1d212b;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .booking-pay-tag {
+  background-color: #262b38;
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .booking-pay-tag--paid {
+  background-color: rgba(22, 163, 74, 0.18);
+  color: #86efac;
+}
+
+/* Hide / Unhide Cancelled Bookings */
+.booking-hide-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(0, 0, 0, 0.18) !important;
+  background-color: #ffffff !important;
+  color: #374151 !important;
+  font-weight: 600 !important;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.booking-hide-btn:hover {
+  background-color: #f3f4f6 !important;
+  border-color: rgba(0, 0, 0, 0.3) !important;
+  color: #111827 !important;
+}
+
+.hidden-hotels-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.hidden-hotel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background-color: #f8f7f5;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.hidden-hotel-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.hidden-hotel-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hidden-hotel-title {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #18120c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-hotel-unhide-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 12px !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background-color: #fe424d !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  flex-shrink: 0;
+}
+
+.hidden-hotel-unhide-btn:hover {
+  background-color: #e0343f !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .booking-hide-btn {
+  background-color: #20242e !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #e5e7eb !important;
+}
+
+html[data-theme="dark"] .booking-hide-btn:hover {
+  background-color: #2a303e !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .hidden-hotel-row {
+  background-color: #1d212b;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .hidden-hotel-title {
+  color: #f3f4f6;
 }

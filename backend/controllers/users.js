@@ -73,6 +73,7 @@ module.exports.renderAccountPage = async (req, res) => {
   let bookingCount = 0;
   let listingCount = 0;
   let receivedBookingCount = 0;
+  let hiddenBookings = [];
 
   if (req.user) {
     const ownedListings = await Listing.find({ owner: req.user._id })
@@ -81,14 +82,31 @@ module.exports.renderAccountPage = async (req, res) => {
     const ownedIds = ownedListings.map((l) => l._id);
     listingCount = ownedIds.length;
 
-    [bookingCount, receivedBookingCount] = await Promise.all([
-      Booking.countDocuments({ user: req.user._id, status: "confirmed" }),
+    const hiddenOrConditions = [
+      { user: req.user._id, status: "cancelled", hiddenByGuest: true },
+    ];
+    if (ownedIds.length) {
+      hiddenOrConditions.push({
+        listing: { $in: ownedIds },
+        status: "cancelled",
+        hiddenByHost: true,
+      });
+    }
+
+    [bookingCount, receivedBookingCount, hiddenBookings] = await Promise.all([
+      Booking.countDocuments({
+        user: req.user._id,
+        status: { $in: ["pending", "confirmed"] },
+      }),
       ownedIds.length
         ? Booking.countDocuments({
             listing: { $in: ownedIds },
-            status: "confirmed",
+            status: { $in: ["pending", "confirmed"] },
           })
         : Promise.resolve(0),
+      Booking.find({ $or: hiddenOrConditions })
+        .populate("listing", "title location country image")
+        .sort({ updatedAt: -1 }),
     ]);
   }
 
@@ -97,6 +115,7 @@ module.exports.renderAccountPage = async (req, res) => {
     bookingCount,
     listingCount,
     receivedBookingCount,
+    hiddenBookings,
   });
 };
 

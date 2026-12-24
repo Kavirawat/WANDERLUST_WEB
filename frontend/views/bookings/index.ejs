@@ -5,9 +5,25 @@
   const showHostTab = !guestMode && (typeof hasOwnedListings !== "undefined" && hasOwnedListings || hostList.length > 0);
   const currentView = typeof activeView !== "undefined" && activeView === "host" && showHostTab ? "host" : "trips";
   const activeList = currentView === "host" ? hostList : bookings;
+  const pendingHostCount = hostList.filter((b) => b.status === "pending").length;
+
+  function statusMeta(status) {
+    if (status === "confirmed") {
+      return { icon: "fa-solid fa-circle-check", label: "Confirmed" };
+    }
+    if (status === "cancelled") {
+      return { icon: "fa-solid fa-circle-xmark", label: "Cancelled" };
+    }
+    return { icon: "fa-regular fa-clock", label: "Pending" };
+  }
 %>
 
-<div class="bookings-page mt-4 mb-5">
+<div
+  class="bookings-page mt-4 mb-5"
+  id="bookingsLiveRoot"
+  data-live-view="<%= currentView %>"
+  data-guest-mode="<%= guestMode ? '1' : '0' %>"
+>
   <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
     <h1 class="h3 fw-bold mb-0">
       <%= currentView === "host" ? "Your Hotel Bookings" : "Bookings" %>
@@ -33,11 +49,13 @@
     >
       Your Hotel Bookings
       <% if (hostList.length > 0) { %>
-      <span class="bookings-tab-badge"><%= hostList.length %></span>
+      <span class="bookings-tab-badge"><%= pendingHostCount > 0 ? pendingHostCount : hostList.length %></span>
       <% } %>
     </a>
   </div>
   <% } %>
+
+  <div class="detail-toast" id="bookingLiveToast" role="status" aria-live="polite" hidden></div>
 
   <% if (activeList.length === 0) { %>
   <div class="listings-empty-state">
@@ -53,7 +71,7 @@
     <a href="/listings" class="btn btn-dark edit-btn">Explore stays</a>
   </div>
   <% } else { %>
-  <div class="d-flex flex-column gap-3">
+  <div class="d-flex flex-column gap-3" id="bookingsCardList">
     <% for (let booking of activeList) { %>
     <%
       const listing = booking.listing;
@@ -72,6 +90,18 @@
         month: "short",
         year: "numeric",
       });
+      const st = statusMeta(booking.status);
+      const guestPhone = (booking.guestPhone || (booking.user && booking.user.phone) || "").trim();
+      const hostPhone = listing && listing.owner && listing.owner.phone ? String(listing.owner.phone).trim() : "";
+      const callPhone = currentView === "host" ? guestPhone : hostPhone;
+      const callLabel = currentView === "host" ? "Call Guest" : "Call Host";
+      const payLabel =
+        booking.paymentMethod === "upi"
+          ? "Paid via UPI"
+          : booking.paymentMethod === "card"
+          ? "Paid via Card"
+          : "Pay at Hotel";
+      const isPaidOnline = booking.paymentStatus === "paid";
     %>
 
     <% if (guestMode) { %>
@@ -89,8 +119,8 @@
             </div>
 
             <span class="booking-status booking-status--<%= booking.status %>">
-              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-              Booked
+              <i class="<%= st.icon %>" aria-hidden="true"></i>
+              <%= st.label %>
             </span>
           </div>
 
@@ -105,7 +135,13 @@
       </article>
     </a>
     <% } else { %>
-    <article class="booking-item-card">
+    <article
+      class="booking-item-card"
+      data-booking-card-id="<%= booking._id %>"
+      data-booking-status="<%= booking.status %>"
+      data-call-phone="<%= callPhone %>"
+      data-call-label="<%= callLabel %>"
+    >
       <img src="<%= listingImg %>" alt="<%= listingTitle %>" class="booking-item-thumb" />
 
       <div class="booking-item-body">
@@ -119,9 +155,9 @@
             <% } %>
           </div>
 
-          <span class="booking-status booking-status--<%= booking.status %>">
-            <i class="fa-solid <%= booking.status === 'confirmed' ? 'fa-circle-check' : 'fa-circle-xmark' %>" aria-hidden="true"></i>
-            <%= booking.status === "confirmed" ? "Confirmed" : "Cancelled" %>
+          <span class="booking-status booking-status--<%= booking.status %>" data-booking-status-badge>
+            <i class="<%= st.icon %>" aria-hidden="true"></i>
+            <span data-booking-status-text><%= st.label %></span>
           </span>
         </div>
 
@@ -130,7 +166,7 @@
           <strong>Booked by:</strong>
           <%= booking.user.fullName || "@" + booking.user.username %>
           <% if (booking.user.email) { %> (<%= booking.user.email %>)<% } %>
-          <% if (booking.user.phone) { %> &middot; <%= booking.user.phone %><% } %>
+          <% if (guestPhone) { %> &middot; <%= guestPhone %><% } %>
         </p>
         <% } %>
 
@@ -138,21 +174,82 @@
           <span><strong>Dates:</strong> <%= checkInText %> &ndash; <%= checkOutText %></span>
           <span><strong>Stay:</strong> <%= booking.nights %> <%= booking.nights === 1 ? "night" : "nights" %> &middot; <%= booking.guests %> <%= booking.guests === 1 ? "guest" : "guests" %></span>
           <span class="price"><strong>Total:</strong> &#8377;<%= booking.totalPrice.toLocaleString("en-IN") %> <span class="text-muted small">(incl. GST)</span></span>
+          <span class="booking-pay-tag <%= isPaidOnline ? 'booking-pay-tag--paid' : '' %>">
+            <i class="fa-solid <%= isPaidOnline ? 'fa-shield-halved' : 'fa-wallet' %>" aria-hidden="true"></i>
+            <%= payLabel %><% if (booking.paymentRef) { %> &middot; <%= booking.paymentRef %><% } %>
+          </span>
         </div>
 
-        <% if (booking.status === "confirmed") { %>
-        <div class="mt-3">
-          <button
-            type="button"
-            class="btn btn-outline-danger btn-sm cancel-booking-trigger"
-            data-booking-id="<%= booking._id %>"
-            data-listing-title="<%= listingTitle %>"
-            data-dates="<%= checkInText %> to <%= checkOutText %>"
-          >
-            Cancel booking
-          </button>
+        <div class="booking-actions-row mt-3" data-booking-actions>
+          <% if (currentView === "host") { %>
+            <% if (booking.status === "pending") { %>
+            <button
+              type="button"
+              class="btn booking-accept-btn btn-sm accept-booking-trigger"
+              data-booking-id="<%= booking._id %>"
+            >
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              <span>Accept Booking</span>
+            </button>
+            <% } %>
+            <a
+              href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
+              class="btn booking-call-btn btn-sm"
+              data-call-action
+              data-phone="<%= callPhone %>"
+              aria-label="<%= callLabel %>"
+              <%= booking.status === "confirmed" ? "" : "hidden" %>
+            >
+              <i class="fa-solid fa-phone" aria-hidden="true"></i>
+              <span><%= callLabel %></span>
+            </a>
+            <% if (booking.status === "cancelled") { %>
+            <button
+              type="button"
+              class="btn booking-hide-btn btn-sm hide-booking-trigger"
+              data-booking-id="<%= booking._id %>"
+              data-hide-role="host"
+            >
+              <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+              <span>Hide</span>
+            </button>
+            <% } %>
+          <% } else { %>
+            <a
+              href="<%= callPhone ? 'tel:' + callPhone.replace(/[^+\d]/g, '') : '#no-phone' %>"
+              class="btn booking-call-btn btn-sm"
+              data-call-action
+              data-phone="<%= callPhone %>"
+              aria-label="<%= callLabel %>"
+              <%= booking.status === "confirmed" ? "" : "hidden" %>
+            >
+              <i class="fa-solid fa-phone" aria-hidden="true"></i>
+              <span><%= callLabel %></span>
+            </a>
+            <% if (booking.status === "pending") { %>
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm cancel-booking-trigger"
+              data-booking-id="<%= booking._id %>"
+              data-listing-title="<%= listingTitle %>"
+              data-dates="<%= checkInText %> to <%= checkOutText %>"
+            >
+              Cancel booking
+            </button>
+            <% } %>
+            <% if (booking.status === "cancelled") { %>
+            <button
+              type="button"
+              class="btn booking-hide-btn btn-sm hide-booking-trigger"
+              data-booking-id="<%= booking._id %>"
+              data-hide-role="guest"
+            >
+              <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+              <span>Hide</span>
+            </button>
+            <% } %>
+          <% } %>
         </div>
-        <% } %>
       </div>
     </article>
     <% } %>
@@ -172,17 +269,199 @@
 </dialog>
 
 <script>
-  (function initCancelDialog() {
+  (function initLiveBookingsPage() {
+    const root = document.getElementById("bookingsLiveRoot");
+    if (!root || root.dataset.guestMode === "1") return;
+
+    const view = root.dataset.liveView || "trips";
+    const toast = document.getElementById("bookingLiveToast");
+    let toastTimer = null;
+
+    function showToast(msg) {
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.hidden = true;
+      }, 2800);
+    }
+
+    function applyCardStatus(card, nextStatus, phone) {
+      const prevStatus = card.dataset.bookingStatus;
+      card.dataset.bookingStatus = nextStatus;
+
+      const badge = card.querySelector("[data-booking-status-badge]");
+      const badgeText = card.querySelector("[data-booking-status-text]");
+      if (badge) {
+        badge.className = "booking-status booking-status--" + nextStatus;
+        const icon = badge.querySelector("i");
+        if (icon) {
+          icon.className =
+            nextStatus === "confirmed"
+              ? "fa-solid fa-circle-check"
+              : nextStatus === "cancelled"
+              ? "fa-solid fa-circle-xmark"
+              : "fa-regular fa-clock";
+        }
+        if (badgeText) {
+          badgeText.textContent =
+            nextStatus === "confirmed"
+              ? "Confirmed"
+              : nextStatus === "cancelled"
+              ? "Cancelled"
+              : "Pending";
+        }
+      }
+
+      const acceptBtn = card.querySelector(".accept-booking-trigger");
+      if (acceptBtn && nextStatus !== "pending") {
+        acceptBtn.remove();
+      }
+
+      const cancelBtn = card.querySelector(".cancel-booking-trigger");
+      if (cancelBtn && nextStatus !== "pending") {
+        cancelBtn.remove();
+      }
+
+      if (nextStatus === "cancelled" && !card.querySelector(".hide-booking-trigger")) {
+        const actionsRow = card.querySelector("[data-booking-actions]");
+        if (actionsRow) {
+          const hideBtn = document.createElement("button");
+          hideBtn.type = "button";
+          hideBtn.className = "btn booking-hide-btn btn-sm hide-booking-trigger";
+          hideBtn.dataset.bookingId = card.dataset.bookingCardId;
+          hideBtn.dataset.hideRole = view === "host" ? "host" : "guest";
+          hideBtn.innerHTML = '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i><span>Hide</span>';
+          actionsRow.appendChild(hideBtn);
+        }
+      }
+
+      const callLink = card.querySelector("[data-call-action]");
+      if (callLink) {
+        const cleanPhone = String(phone || callLink.dataset.phone || card.dataset.callPhone || "").trim();
+        if (cleanPhone) {
+          callLink.dataset.phone = cleanPhone;
+          card.dataset.callPhone = cleanPhone;
+          callLink.setAttribute("href", "tel:" + cleanPhone.replace(/[^+\d]/g, ""));
+        }
+        callLink.hidden = nextStatus !== "confirmed";
+      }
+
+      if (prevStatus === "pending" && nextStatus === "confirmed" && view === "trips") {
+        showToast("Booking confirmed! You can now call the host.");
+      }
+    }
+
+    // Handle Call button clicks when no phone number is saved yet
+    root.addEventListener("click", (event) => {
+      const callBtn = event.target.closest("[data-call-action]");
+      if (!callBtn) return;
+      const phone = (callBtn.dataset.phone || "").trim();
+      if (!phone) {
+        event.preventDefault();
+        showToast(
+          view === "host"
+            ? "Guest has not added a phone number yet."
+            : "Host has not added a phone number yet."
+        );
+      }
+    });
+
+    // Live Owner Accept action (instant, zero full-page reload)
+    root.addEventListener("click", async (event) => {
+      const btn = event.target.closest(".accept-booking-trigger");
+      if (!btn || btn.disabled) return;
+
+      const bookingId = btn.dataset.bookingId;
+      const card = btn.closest("[data-booking-card-id]");
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Accepting...</span>';
+
+      try {
+        const res = await fetch("/bookings/" + bookingId + "/accept?_method=PATCH", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            "X-Live-Action": "1",
+            Accept: "application/json",
+          },
+        });
+        const data = await res.json();
+        if (res.ok && data && data.ok) {
+          if (card) {
+            applyCardStatus(card, "confirmed", data.booking && data.booking.phone);
+          }
+          showToast("Booking accepted and confirmed!");
+        } else {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Accept Booking</span>';
+          showToast((data && data.message) || "Unable to accept booking.");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Accept Booking</span>';
+        showToast("Network error. Please retry.");
+      }
+    });
+
+    // Hide Cancelled Booking action (moves to Account -> Settings -> Hotels Hide)
+    root.addEventListener("click", async (event) => {
+      const btn = event.target.closest(".hide-booking-trigger");
+      if (!btn || btn.disabled) return;
+
+      const bookingId = btn.dataset.bookingId;
+      const role = btn.dataset.hideRole || (view === "host" ? "host" : "guest");
+      const card = btn.closest("[data-booking-card-id]");
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(
+          "/bookings/" + bookingId + "/hide?_method=PATCH&role=" + encodeURIComponent(role),
+          {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-Live-Action": "1",
+              Accept: "application/json",
+            },
+          }
+        );
+        const data = await res.json();
+        if (res.ok && data && data.ok) {
+          if (card) card.remove();
+          if (typeof window.clearWanderlustTabCache === "function") {
+            window.clearWanderlustTabCache("/account");
+            window.clearWanderlustTabCache("/bookings");
+          }
+          showToast("Booking hidden. Unhide from Account > Settings > Hotels Hide.");
+          const remaining = root.querySelectorAll("[data-booking-card-id]");
+          if (remaining.length === 0) {
+            window.location.reload();
+          }
+        } else {
+          btn.disabled = false;
+          showToast((data && data.message) || "Unable to hide booking.");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        showToast("Network error. Please retry.");
+      }
+    });
+
+    // Guest Cancel Dialog
     const dialog = document.getElementById("cancelBookingDialog");
     const form = document.getElementById("cancelBookingForm");
     const titleEl = document.getElementById("cancelDialogTitle");
     const descEl = document.getElementById("cancelDialogDesc");
     const keepBtn = document.getElementById("keepBookingBtn");
 
-    if (!dialog || !form) return;
-
-    document.querySelectorAll(".cancel-booking-trigger").forEach((btn) => {
-      btn.addEventListener("click", () => {
+    if (dialog && form) {
+      root.addEventListener("click", (event) => {
+        const btn = event.target.closest(".cancel-booking-trigger");
+        if (!btn) return;
         const bookingId = btn.dataset.bookingId;
         const listingTitle = btn.dataset.listingTitle;
         const dates = btn.dataset.dates;
@@ -195,11 +474,56 @@
         dialog.showModal();
         keepBtn.focus();
       });
-    });
 
-    keepBtn.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
+      keepBtn.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+
+    // Real-time live polling every 3s (auto-pauses when tab hidden, stops on PJAX navigation)
+    let pollTimer = null;
+    async function pollBookings() {
+      if (!document.body.contains(root)) return;
+      if (document.visibilityState === "visible") {
+        try {
+          const res = await fetch("/bookings/live?view=" + encodeURIComponent(view), {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "X-Live-Action": "1", Accept: "application/json" },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok && Array.isArray(data.items)) {
+              const existingCards = root.querySelectorAll("[data-booking-card-id]");
+              if (data.items.length !== existingCards.length && data.items.length > existingCards.length) {
+                // New booking arrived live -> reload smoothly to render full card
+                window.location.reload();
+                return;
+              }
+              for (const item of data.items) {
+                const card = root.querySelector('[data-booking-card-id="' + item.id + '"]');
+                if (card) {
+                  if (card.dataset.bookingStatus !== item.status || (item.phone && card.dataset.callPhone !== item.phone)) {
+                    applyCardStatus(card, item.status, item.phone);
+                  }
+                }
+              }
+            }
+          }
+        } catch (e) {
+          // ignore transient poll failures
+        }
+      }
+      pollTimer = setTimeout(pollBookings, 3000);
+    }
+
+    pollTimer = setTimeout(pollBookings, 3000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && document.body.contains(root)) {
+        clearTimeout(pollTimer);
+        pollBookings();
+      }
     });
   })();
 </script>

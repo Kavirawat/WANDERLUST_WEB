@@ -47,10 +47,11 @@
   </head>
   <body>
     <div id="appShellContent">
+      <%- include("../includes/flash.ejs") %>
       <%- include("../includes/navbar.ejs") %>
       <%- block('hero') %>
       <div class="container">
-        <%- include("../includes/flash.ejs") %> <%- body %>
+        <%- body %>
       </div>
       <%- include("../includes/footer.ejs") %>
     </div>

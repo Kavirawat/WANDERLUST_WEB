@@ -137,8 +137,8 @@ module.exports.showListing = async (req, res) => {
   const [upcomingBookings, ownerBookings] = await Promise.all([
     Booking.find({
       listing: listing._id,
-      status: "confirmed",
-      checkOut: { $gte: today },
+      status: { $in: ["pending", "confirmed"] },
+      checkOut: { $gt: today },
     })
       .select("checkIn checkOut")
       .sort({ checkIn: 1 })
