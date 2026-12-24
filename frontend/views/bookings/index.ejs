@@ -205,7 +205,7 @@
               <span>Accept Booking</span>
             </button>
             <% } %>
-            <% if (booking.status === "cancelled") { %>
+            <% if (booking.status === "confirmed" || booking.status === "cancelled") { %>
             <button
               type="button"
               class="btn booking-hide-btn btn-sm hide-booking-trigger"
@@ -228,7 +228,7 @@
               Cancel booking
             </button>
             <% } %>
-            <% if (booking.status === "cancelled") { %>
+            <% if (booking.status === "confirmed" || booking.status === "cancelled") { %>
             <button
               type="button"
               class="btn booking-hide-btn btn-sm hide-booking-trigger"
@@ -315,7 +315,10 @@
         cancelBtn.remove();
       }
 
-      if (nextStatus === "cancelled" && !card.querySelector(".hide-booking-trigger")) {
+      if (
+        (nextStatus === "confirmed" || nextStatus === "cancelled") &&
+        !card.querySelector(".hide-booking-trigger")
+      ) {
         const actionsRow = card.querySelector("[data-booking-actions]");
         if (actionsRow) {
           const hideBtn = document.createElement("button");

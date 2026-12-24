@@ -397,14 +397,14 @@ module.exports.hideBooking = async (req, res) => {
     return res.redirect("/bookings");
   }
 
-  if (booking.status !== "cancelled") {
+  if (booking.status !== "cancelled" && booking.status !== "confirmed") {
     if (wantsJson(req)) {
       return res.status(400).json({
         ok: false,
-        message: "Only cancelled bookings can be hidden.",
+        message: "Only confirmed or cancelled bookings can be hidden.",
       });
     }
-    req.flash("error", "Only cancelled bookings can be hidden.");
+    req.flash("error", "Only confirmed or cancelled bookings can be hidden.");
     return res.redirect("/bookings");
   }
 

@@ -207,7 +207,7 @@
         <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>
         <span>
           <strong class="d-block settings-row-title">Hotels Hide</strong>
-          <small class="text-muted">View and unhide hidden cancelled bookings</small>
+          <small class="text-muted">View and unhide hidden bookings</small>
         </span>
       </span>
       <span class="account-option-right">
@@ -248,7 +248,7 @@
         <img src="<%= hImg %>" alt="<%= hTitle %>" class="hidden-hotel-thumb" />
         <div class="hidden-hotel-info">
           <strong class="hidden-hotel-title"><%= hTitle %></strong>
-          <small class="text-muted d-block"><%= hIn %> &ndash; <%= hOut %> &middot; &#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></small>
+          <small class="text-muted d-block"><%= hb.status === "confirmed" ? "Confirmed" : "Cancelled" %> &middot; <%= hIn %> &ndash; <%= hOut %> &middot; &#8377;<%= hb.totalPrice.toLocaleString("en-IN") %></small>
         </div>
         <button
           type="button"

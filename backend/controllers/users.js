@@ -83,12 +83,16 @@ module.exports.renderAccountPage = async (req, res) => {
     listingCount = ownedIds.length;
 
     const hiddenOrConditions = [
-      { user: req.user._id, status: "cancelled", hiddenByGuest: true },
+      {
+        user: req.user._id,
+        status: { $in: ["confirmed", "cancelled"] },
+        hiddenByGuest: true,
+      },
     ];
     if (ownedIds.length) {
       hiddenOrConditions.push({
         listing: { $in: ownedIds },
-        status: "cancelled",
+        status: { $in: ["confirmed", "cancelled"] },
         hiddenByHost: true,
       });
     }
